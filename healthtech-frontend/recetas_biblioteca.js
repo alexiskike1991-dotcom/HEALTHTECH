@@ -82,11 +82,13 @@
     const d = r.datos || {};
     const detalle = [d.medico && `Médico: ${esc(d.medico)}`, d.inr != null && `INR: ${esc(d.inr)}`, d.proximoControl && `Próximo control: ${esc(d.proximoControl)}`,
       (d.medicamentos || []).length && esc(d.medicamentos.join(', '))].filter(Boolean).join('<br>');
-    return `<article class="historial-item" style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px">
+    return `<article class="historial-item" style="display:flex;gap:14px;align-items:flex-start;margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid #DCE7E2">
       <img src="${url}" alt="Receta" data-ver="${url}" style="width:84px;height:112px;object-fit:cover;border-radius:10px;border:1px solid #DCE7E2;cursor:pointer">
       <div style="flex:1;min-width:0"><strong>${esc(fechaTxt(r.creada))}</strong><p class="muted" style="margin:6px 0">${detalle || 'Sin datos leídos'}</p>
-      <button type="button" class="btn-primary" data-ver="${url}" style="padding:8px 12px;margin-right:6px">Ver</button>
-      <a class="btn-primary" href="${url}" download="receta_${esc((r.creada || '').slice(0, 10))}_${r.id}.jpg" style="display:inline-block;padding:8px 12px;text-decoration:none">Descargar</a></div></article>`;
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="btn-primary" data-ver="${url}" style="width:auto!important;flex:1 1 130px;min-width:120px;padding:12px 18px;margin:0">Ver</button>
+        <a class="btn-primary" href="${url}" download="receta_${esc((r.creada || '').slice(0, 10))}_${r.id}.jpg" style="width:auto!important;flex:1 1 130px;min-width:120px;display:block;text-align:center;box-sizing:border-box;padding:12px 18px;margin:0;text-decoration:none">Descargar</a>
+      </div></div></article>`;
   }
   async function pintar(cont, estado, uid) {
     URLs.splice(0).forEach(u => URL.revokeObjectURL(u));
