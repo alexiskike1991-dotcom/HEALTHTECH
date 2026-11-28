@@ -46,6 +46,14 @@ class IsOwnerOrMedicoReadOnly(BasePermission):
             return True
         if obj.propietario.pk == user.pk:
             # Paciente: puede ver y confirmar tomas, pero NO modificar ni borrar lo guardado.
+            if request.method == 'PATCH' and view.__class__.__name__ == 'MedicamentoViewSet':
+                # Excepcion: el paciente puede fijar SOLO la fecha de su proximo control.
+                try:
+                    campos = set(request.data.keys())
+                except Exception:
+                    campos = set()
+                if campos == {'proximoControl'}:
+                    return True
             return request.method not in ('PUT', 'PATCH', 'DELETE')
         # Enfermero: ve todo y puede ELIMINAR registros repetidos/anteriores; no puede editar (PUT/PATCH).
         return es_medico(user) and (request.method in SAFE_METHODS or request.method == 'DELETE')
