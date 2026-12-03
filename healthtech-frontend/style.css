@@ -20,7 +20,7 @@ body {
   padding: 0;
 }
 
-/* --- Splash Screen Intro --- */
+
 #splash-screen {
   position: fixed;
   top: 0;
@@ -39,7 +39,7 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  display: none !important; /* <--- Agrega esta línea */
+  display: none !important; 
 }
 
 #intro-video {
@@ -47,7 +47,7 @@ body {
   height: 100%;
   object-fit: contain;
 }
-/* Pantalla Splash / Intro en pantalla completa */
+
 #splash-screen {
   position: fixed;
   top: 0;
@@ -55,7 +55,7 @@ body {
   width: 100vw;
   height: 100vh;
   background-color: #000;
-  z-index: 99999; /* Asegura que quede por encima de todo */
+  z-index: 99999; 
   display: flex;
   justify-content: center;
   align-items: center;
@@ -64,10 +64,10 @@ body {
 #intro-video {
   width: 100%;
   height: 100%;
-  object-fit: cover; /* Cubre toda la pantalla sin deformar el video */
+  object-fit: cover; 
 }
 
-/* Ocultar pantalla splash cuando se agrega la clase hidden */
+
 #splash-screen.hidden {
   display: none !important;
 }
