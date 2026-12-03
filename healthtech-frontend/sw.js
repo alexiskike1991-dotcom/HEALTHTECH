@@ -1,4 +1,4 @@
-// HealthTech TACO - la pagina abre aunque no haya internet (guarda una copia de sus archivos).
+
 const VERSION = 'ht-v1';
 const BASE = ['./', 'index.html', 'app.js', 'config.js', 'style.css', 'recetas_biblioteca.js', 'offline.js',
   'qrcode_local.js', 'logo_HealthTech_TACO.jpeg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
@@ -15,8 +15,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const propio = url.origin === location.origin;
-  if (!propio && !EXTERNOS.includes(url.hostname)) return;   // la API del servidor nunca se guarda aqui
-  if (propio && /\.mp4$/i.test(url.pathname)) return;         // el video de introduccion es pesado
+  if (!propio && !EXTERNOS.includes(url.hostname)) return;   
+  if (propio && /\.mp4$/i.test(url.pathname)) return;        
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     try {
