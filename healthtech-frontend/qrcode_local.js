@@ -791,22 +791,18 @@ module.exports = QRRSBlock;
 };
 __m['index']=function(module,exports,require){
 //---------------------------------------------------------------------
-// QRCode for JavaScript
+// QRCode para JavaScript
 //
-// Copyright (c) 2009 Kazuhiko Arase
+// Derechos de autor (c) 2009 Kazuhiko Arase
 //
 // URL: http://www.d-project.com/
 //
-// Licensed under the MIT license:
+// Licenciado bajo la licencia MIT:
 //   http://www.opensource.org/licenses/mit-license.php
 //
-// The word "QR Code" is registered trademark of 
+// La palabra "QR Code" es una marca registrada de 
 // DENSO WAVE INCORPORATED
 //   http://www.denso-wave.com/qrcode/faqpatent-e.html
-//
-//---------------------------------------------------------------------
-// Modified to work in node for this project (and some refactoring)
-//---------------------------------------------------------------------
 
 var QR8bitByte = require('./QR8bitByte');
 var QRUtil = require('./QRUtil');
@@ -843,7 +839,7 @@ QRCode.prototype = {
 	},
 	
 	make : function() {
-		// Calculate automatically typeNumber if provided is < 1
+
 		if (this.typeNumber < 1 ){
 			var typeNumber = 1;
 			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
@@ -1043,7 +1039,6 @@ QRCode.prototype = {
 		var bits = QRUtil.getBCHTypeInfo(data);
         var mod;
 	
-		// vertical		
 		for (var v = 0; v < 15; v++) {
 	
 			mod = (!test && ( (bits >> v) & 1) === 1);
@@ -1057,7 +1052,7 @@ QRCode.prototype = {
 			}
 		}
 	
-		// horizontal
+
 		for (var h = 0; h < 15; h++) {
 	
 			mod = (!test && ( (bits >> h) & 1) === 1);
@@ -1071,7 +1066,7 @@ QRCode.prototype = {
 			}
 		}
 	
-		// fixed module
+
 		this.modules[this.moduleCount - 8][8] = (!test);
 	
 	},
@@ -1145,7 +1140,7 @@ QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
 		data.write(buffer);
 	}
 
-	// calc num max data.
+
 	var totalDataCount = 0;
 	for (var x = 0; x < rsBlocks.length; x++) {
 		totalDataCount += rsBlocks[x].dataCount;
@@ -1169,7 +1164,7 @@ QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
 		buffer.putBit(false);
 	}
 
-	// padding
+
 	while (true) {
 		
 		if (buffer.getLengthInBits() >= totalDataCount * 8) {
