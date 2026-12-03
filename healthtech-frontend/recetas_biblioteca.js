@@ -1,10 +1,10 @@
-// HealthTech TACO - Biblioteca de recetas con copia en el telefono (se ve aunque no haya internet).
+
 (function () {
   'use strict';
   const g = id => document.getElementById(id);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  // ---------- Copia local (IndexedDB) ----------
+
   let dbP = null;
   function db() {
     if (dbP) return dbP;
@@ -32,7 +32,7 @@
   const borrarLocal = key => tx('readwrite', s => s.delete(key)).catch(() => {});
   async function delUsuario(uid) { for (const r of await todas()) if (r.uid === String(uid)) await borrarLocal(r.key); }
 
-  // ---------- Servidor ----------
+
   async function bajarImagen(id) {
     const res = await fetch(`${API}/recetas/${id}/imagen/`, { headers: { Authorization: `Bearer ${accessToken}` } });
     if (!res.ok) throw new Error('imagen');
@@ -58,7 +58,7 @@
     } catch (e) { return false; } finally { sincronizando = false; }
   }
 
-  // ---------- Guardar una receta nueva (lo llama app.js al confirmar el escaneo) ----------
+
   window.guardarRecetaBiblioteca = async function (archivo, confirmado) {
     try {
       const f = new FormData();
@@ -74,7 +74,7 @@
     } catch (e) { console.warn('No se pudo guardar la receta en la biblioteca:', e); }
   };
 
-  // ---------- Pantalla ----------
+
   const URLs = [];
   function fechaTxt(iso) { try { return new Date(iso).toLocaleDateString('es-CL', { day: '2-digit', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
   function tarjeta(r) {
@@ -109,7 +109,7 @@
   }
   document.addEventListener('click', e => { const v = e.target.closest && e.target.closest('[data-ver]'); if (v) visor(v.dataset.ver); });
 
-  // Seccion dentro del panel
+
   g('btnActualizarBiblioteca')?.addEventListener('click', async () => {
     const est = g('bibliotecaEstado'); if (est) est.textContent = 'Actualizando...';
     const ok = await sincronizar(); await pintarSeccion();
@@ -127,10 +127,10 @@
   }, 3000);
   window.addEventListener('online', async () => { sesionSincronizada = null; });
 
-  // Al cerrar sesion se borra la copia de ese usuario (otra persona podria usar el telefono).
+
   ['btnSalir', 'btnSalirStaff'].forEach(id => g(id)?.addEventListener('click', () => { if (idUsuario) delUsuario(idUsuario); }, true));
 
-  // Sin internet y sin sesion abierta: boton para ver las recetas guardadas en el telefono.
+
   const boton = document.createElement('button');
   boton.type = 'button';
   boton.textContent = 'Sin internet: ver mis recetas guardadas';
