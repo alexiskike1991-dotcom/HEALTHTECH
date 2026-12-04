@@ -1,4 +1,3 @@
-
 const API = `${String(API_BASE_URL).trim().replace(/\/+$/, '')}/api/v1`;
 const $ = id => document.getElementById(id);
 let accessToken = localStorage.getItem('taco_access') || null;
@@ -1526,7 +1525,7 @@ function reproducirIntro(alTerminar) {
     if (alTerminar) alTerminar();   
   };
 
-  video.addEventListener('ended', terminar);   /
+  video.addEventListener('ended', terminar);
     document.body.classList.add('intro-activa');
   splash.classList.remove('hidden');
   video.currentTime = 0;
@@ -1540,10 +1539,7 @@ function reproducirIntro(alTerminar) {
   const duracion = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 8;
   respaldo = setTimeout(terminar, (duracion + 3) * 1000);
 }
-// ---------------------------------------------------------------------------
-// Pantalla de acceso: cambio entre "Iniciar sesión" y "Crear cuenta" (tarjeta que gira),
-// ojo de la contraseña y botones secundarios. Sin esto, "Crear cuenta" no hace nada.
-// ---------------------------------------------------------------------------
+
 (function () {
   const tarjeta = $('flipCard');
   const caraLogin = $('caraLogin');
