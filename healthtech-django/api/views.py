@@ -40,14 +40,14 @@ def emitir_tokens(user):
             'usuario': UsuarioSerializer(user).data}
 
 
-# ================================================================ Raíz de la API
+
 class ApiRootView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_classes = []
 
     def get(self, request):
-        r = lambda nombre: reverse(nombre, request=request)  # noqa: E731
+        r = lambda nombre: reverse(nombre, request=request) 
         return Response({
             'auth': {'registro': r('auth-registro'), 'login': r('auth-login'),
                      'refresh': r('auth-refresh'), 'logout': r('auth-logout'), 'perfil': r('auth-perfil')},
@@ -59,11 +59,11 @@ class ApiRootView(APIView):
         })
 
 
-# ================================================================ Autenticación (JWT)
+
 class RegistroView(GenericAPIView):
     serializer_class = RegistroUsuarioSerializer
     permission_classes = [AllowAny]
-    authentication_classes = []  # un token vencido no debe impedir registrarse
+    authentication_classes = []  
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'registro'
 
@@ -79,7 +79,7 @@ class LoginView(GenericAPIView):
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = 'login'  # 5/min por IP: frena la fuerza bruta
+    throttle_scope = 'login'  
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -116,7 +116,7 @@ class PerfilView(APIView):
         return Response(UsuarioSerializer(request.user).data)
 
 
-# ================================================================ CRUD protegido por dueño/rol
+
 class MisRecursosMixin:
     """
     - Paciente: solo ve y modifica lo suyo (lo ajeno responde 404, sin revelar que existe).
@@ -125,7 +125,7 @@ class MisRecursosMixin:
     """
     permission_classes = [IsAuthenticated, IsOwnerOrMedicoReadOnly]
     campo_propietario = 'usuario'
-    filtro_extra = {'usuario': 'usuario'}  # ?usuario=<id> (solo médico/admin)
+    filtro_extra = {'usuario': 'usuario'}  
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -155,7 +155,7 @@ class MedicamentoViewSet(MisRecursosMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='confirmar')
     def confirmar(self, request, pk=None):
         """Marca la toma de hoy y deja constancia en RegistroToma."""
-        medicamento = self.get_object()  # dueño o admin; un médico recibe 403
+        medicamento = self.get_object()  
         hoy = timezone.localdate()
         medicamento.confirmadaHoy = True
         medicamento.fechaUltimaConfirmacion = hoy
@@ -174,7 +174,7 @@ class RegistroINRViewSet(MisRecursosMixin, viewsets.ModelViewSet):
     search_fields = ()
 
     def perform_create(self, serializer):
-        # estadoAlerta siempre "sin_evaluar": la app no interpreta resultados clínicos.
+
         serializer.save(usuario=self.request.user, estadoAlerta='sin_evaluar')
 
 
@@ -189,7 +189,7 @@ class RegistroTomaViewSet(MisRecursosMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         med = self.request.query_params.get('medicamento')
-        if med and med.isdigit():  # los pacientes también pueden filtrar por su medicamento
+        if med and med.isdigit(): 
             qs = qs.filter(medicamento_id=int(med))
         return qs
 
@@ -204,11 +204,11 @@ class PacienteViewSet(viewsets.ReadOnlyModelViewSet):
     ordering_fields = ('first_name', 'id')
 
 
-# ================================================================ IA: análisis de receta
+
 class AnalizarRecetaView(APIView):
     parser_classes = [MultiPartParser, FormParser]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = 'ia'  # cada llamada consume cuota de Gemini
+    throttle_scope = 'ia' 
 
     TIPOS_PERMITIDOS = {'JPEG', 'PNG', 'WEBP'}
 
