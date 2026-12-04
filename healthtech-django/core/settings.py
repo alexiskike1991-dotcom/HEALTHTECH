@@ -26,13 +26,13 @@ def env_list(nombre, por_defecto=''):
     return [x.strip() for x in os.environ.get(nombre, por_defecto).split(',') if x.strip()]
 
 
-# --- Seguridad básica -------------------------------------------------------
+
 DEBUG = env_bool('DJANGO_DEBUG', False)
 
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '')
 if not SECRET_KEY:
     if DEBUG:
-        # Solo desarrollo: clave efímera (los tokens dejan de valer al reiniciar).
+
         SECRET_KEY = get_random_secret_key()
     else:
         raise ImproperlyConfigured(
@@ -42,9 +42,7 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost')
 CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')
 
-# Render define RENDER_EXTERNAL_HOSTNAME (p. ej. healthtech-3awy.onrender.com) y RENDER=true.
-# Se agrega solo para que el servicio nunca responda 400 "DisallowedHost" y el /admin
-# pueda iniciar sesión (CSRF) sin configurar nada a mano.
+
 RENDER_HOST = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
 EN_RENDER = env_bool('RENDER', False)
 if RENDER_HOST:
@@ -53,7 +51,7 @@ if RENDER_HOST:
     if f'https://{RENDER_HOST}' not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(f'https://{RENDER_HOST}')
 
-# --- Aplicaciones -----------------------------------------------------------
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -61,17 +59,17 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    # Terceros
+
     'rest_framework',
-    'rest_framework_simplejwt.token_blacklist',  # permite invalidar refresh tokens (logout)
+    'rest_framework_simplejwt.token_blacklist',  
     'corsheaders',
-    # Propias
+
     'api',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    'corsheaders.middleware.CorsMiddleware',  # antes de CommonMiddleware
+    'corsheaders.middleware.CorsMiddleware', 
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -81,7 +79,7 @@ MIDDLEWARE = [
 ]
 
 if not DEBUG:
-    # WhiteNoise sirve los estáticos del admin en producción (gunicorn)
+
     MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
 ROOT_URLCONF = 'core.urls'
@@ -103,8 +101,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'core.wsgi.application'
 
-# --- Base de datos ----------------------------------------------------------
-# Por defecto SQLite. En producción (Render) define DATABASE_URL (PostgreSQL).
+
 DATABASES = {
     'default': dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
@@ -120,17 +117,17 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
-# Tests más rápidos: hash de contraseñas liviano (SOLO al ejecutar "manage.py test")
+
 if 'test' in sys.argv:
     PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
-# --- Internacionalización ---------------------------------------------------
+
 LANGUAGE_CODE = 'es-cl'
 TIME_ZONE = 'America/Santiago'
 USE_I18N = True
 USE_TZ = True
 
-# --- Archivos estáticos (panel /admin) --------------------------------------
+
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STORAGES = {
@@ -140,27 +137,23 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# --- CORS --------------------------------------------------------------------
-# Orígenes del frontend (sin "/" final ni ruta). Se leen de CORS_ALLOWED_ORIGINS;
-# si la variable no existe se usan los del proyecto: GitHub Pages + servidores locales.
-# Nunca se usa CORS_ALLOW_ALL_ORIGINS.
+
 CORS_ALLOWED_ORIGINS = [o.rstrip('/') for o in env_list(
     'CORS_ALLOWED_ORIGINS',
     'https://natt39.github.io,http://localhost:5500,http://127.0.0.1:5500,'
     'http://localhost:3000,http://127.0.0.1:3000,https://localhost',
 )]
-# La API usa JWT en la cabecera Authorization (no cookies): no hace falta CORS con credenciales.
+
 CORS_ALLOW_CREDENTIALS = False
 CORS_ALLOW_HEADERS = ['accept', 'authorization', 'content-type', 'origin', 'x-requested-with']
 CORS_ALLOW_METHODS = ['DELETE', 'GET', 'OPTIONS', 'PATCH', 'POST', 'PUT']
-CORS_PREFLIGHT_MAX_AGE = 86400  # el navegador cachea el preflight 24 h (menos peticiones OPTIONS)
+CORS_PREFLIGHT_MAX_AGE = 86400 
 
-# --- Django REST Framework --------------------------------------------------
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
-    # Todo endpoint exige sesión salvo que declare AllowAny explícitamente.
+
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
@@ -173,7 +166,7 @@ REST_FRAMEWORK = {
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
     ),
-    # Rate limiting (anti fuerza bruta / abuso). Los "scopes" se asignan por vista.
+
     'DEFAULT_THROTTLE_CLASSES': (
         'rest_framework.throttling.AnonRateThrottle',
         'rest_framework.throttling.UserRateThrottle',
@@ -187,15 +180,12 @@ REST_FRAMEWORK = {
         'ia': os.environ.get('THROTTLE_IA', '10/hour'),
         'correo': os.environ.get('THROTTLE_CORREO', '5/hour'),
     },
-    # Cuántos proxies hay delante (Render = 1). Con 0 se usa la IP directa y
-    # no se puede falsear X-Forwarded-For para esquivar el rate limiting.
-    # En Render se asume 1 automáticamente: con 0 todos los usuarios compartirían la IP
-    # del proxy y el límite de login (5/min) se agotaría entre todos.
+
     'NUM_PROXIES': int(os.environ.get('NUM_PROXIES', '1' if EN_RENDER else '0')),
     'TEST_REQUEST_DEFAULT_FORMAT': 'json',
 }
 
-# --- JWT (SimpleJWT) --------------------------------------------------------
+
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=int(os.environ.get('JWT_ACCESS_MINUTES', '30'))),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=int(os.environ.get('JWT_REFRESH_DAYS', '7'))),
@@ -205,15 +195,15 @@ SIMPLE_JWT = {
     'SIGNING_KEY': SECRET_KEY,
 }
 
-# --- Límites para la subida de imágenes (análisis de recetas) ----------------
+
 RECETA_MAX_BYTES = int(os.environ.get('RECETA_MAX_MB', '5')) * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = RECETA_MAX_BYTES + 1024 * 1024
 
-# --- IA (Gemini) ------------------------------------------------------------
+
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.5-flash')
 
-# --- Endurecimiento para producción -----------------------------------------
+
 X_FRAME_OPTIONS = 'DENY'
 SECURE_CONTENT_TYPE_NOSNIFF = True
 if not DEBUG:
@@ -224,7 +214,7 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '31536000'))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
-# --- Logging ----------------------------------------------------------------
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
