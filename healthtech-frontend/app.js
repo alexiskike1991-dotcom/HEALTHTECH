@@ -1,5 +1,4 @@
-// HealthTech TACO — conectado al backend de Django/DRF (Natt39/HEALTHTECH)
-// API_BASE_URL ya viene declarada en config.js (no la repetimos aquí para no romper la página)
+
 const API = `${String(API_BASE_URL).trim().replace(/\/+$/, '')}/api/v1`;
 const $ = id => document.getElementById(id);
 let accessToken = localStorage.getItem('taco_access') || null;
@@ -22,8 +21,6 @@ const formLogin = $('formLogin');
 const formRegistro = $('formRegistro');
 const DIAS_SEMANA = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'];
 
-// ---------------------------------------------------------------- Conexión con la API (Django)
-// Si existe el modo sin internet (offline.js), este pasa por el: guarda lo ultimo visto y lo muestra si se cae la conexion.
 async function fetchAPI(path, options = {}, _reintentando) {
   return window.__fetchAPIHook ? window.__fetchAPIHook(fetchAPIBase, path, options, _reintentando) : fetchAPIBase(path, options, _reintentando);
 }
@@ -144,7 +141,6 @@ function pintarBarrasINR(registros) {
   });
 }
 
-// ---------------------------------------------------------------- Ficha médica, "Hoy" y accesibilidad
 function limpiarMedico(texto) {
   if (!texto) return '';
   let t = String(texto).replace(/\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b/g, '').replace(/\s{2,}/g, ' ').replace(/\s+,/g, ',').trim().replace(/^,|,$/g, '').trim();
@@ -825,7 +821,6 @@ async function cerrarSesion() {
 $('btnSalir')?.addEventListener('click', cerrarSesion);
 $('btnSalirStaff')?.addEventListener('click', cerrarSesion);
 
-// ---------------------------------------------------------------- Escáner de recetas (IA de Gemini vía Django)
 function crearPopupReceta() {
   if ($('popupReceta')) return $('popupReceta');
   const overlay = document.createElement('div');
@@ -893,7 +888,7 @@ function diagnosticosLista(datos) {
 function leerDiagnosticosGuardados() {
   try { const v = JSON.parse(localStorage.getItem('taco_diagnosticos') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
 }
-// La unidad se toma de lo escrito en la receta (ej: "ACENOCUMAROL 4.00mg" -> "4.00mg"); no se pide al usuario.
+
 function unidadDesdeNombre(nombre) {
   const m = String(nombre || '').match(/\d+(?:[.,]\d+)?\s*(?:mg|mcg|g|ml)\b/i);
   return m ? m[0].replace(/\s+/g, '') : 'No indicada';
@@ -1005,7 +1000,7 @@ $('formReceta')?.addEventListener('submit', async e => {
         const cambios = { ...med };
         if (!cambios.proximoControl) delete cambios.proximoControl;
         if (cambios.unidadPastilla === 'No indicada' && existente.unidadPastilla) delete cambios.unidadPastilla;
-        // El paciente no modifica lo ya guardado (lo hace el super usuario): se conserva el registro existente.
+
       } else {
         await fetchAPI('/medicamentos/', { method: 'POST', body: JSON.stringify(med) });
       }
@@ -1178,7 +1173,7 @@ $('btnEnviarCorreo')?.addEventListener('click', async () => {
   boton.disabled = false;
 });
 
-// ---------------------------------------------------------------- QR permanente para el cuidador (solo lectura)
+
 function urlCuidador(token) {
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
   return `${base}cuidador.html?t=${encodeURIComponent(token)}`;
@@ -1236,14 +1231,14 @@ async function sincronizarFichaCuidador(forzar) {
   };
   const vacia = !ficha.medico && !ficha.ultimoControl && !ficha.diagnosticos.length;
   const todoBorrado = fichaCarga.med && fichaCarga.inr && !listaMedicamentosActual.length && fichaCarga.totalINR === 0;
-  if (vacia && !todoBorrado) return; // en un dispositivo nuevo no se pisa la ficha guardada en el servidor
+  if (vacia && !todoBorrado) return; 
   const firma = JSON.stringify(ficha);
   if (!forzar && firma === fichaEnviada) return;
   try { await fetchAPI('/cuidador/ficha/', { method: 'PUT', body: firma }); fichaEnviada = firma; } catch (e) { /* se reintenta en el próximo cambio */ }
 }
 function programarSyncFicha() { clearTimeout(temporizadorFicha); temporizadorFicha = setTimeout(() => sincronizarFichaCuidador(false), 2000); }
 
-// ---------------------------------------------------------------- Modo de ingreso: IA o escrito
+
 function aplicarModoIngreso(modo) {
   const ia = modo !== 'manual';
   $('herramientaReceta')?.classList.toggle('hidden', !ia);
@@ -1259,7 +1254,7 @@ document.querySelector('a[href="#herramientaMedicamentos"]')?.addEventListener('
 });
 (function () { let m = 'ia'; try { m = localStorage.getItem('taco_modo') || 'ia'; } catch (e) { /* opcional */ } aplicarModoIngreso(m); })();
 
-// ---------------------------------------------------------------- Perfiles Enfermero y Super usuario
+
 function elem(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
 function fechaHoraCorta(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
 
@@ -1521,27 +1516,27 @@ function reproducirIntro(alTerminar) {
   let terminado = false;
   let respaldo = null;
   const terminar = function () {
-    if (terminado) return;          // evita ejecutarse dos veces
+    if (terminado) return;         
     terminado = true;
     clearTimeout(respaldo);
     video.removeEventListener('ended', terminar);
     video.pause();
       document.body.classList.remove('intro-activa');
     splash.classList.add('hidden');
-    if (alTerminar) alTerminar();   // recién aquí se muestra el panel del paciente
+    if (alTerminar) alTerminar();   
   };
 
-  video.addEventListener('ended', terminar);   // se cierra cuando el video TERMINA, no por tiempo fijo
+  video.addEventListener('ended', terminar);   /
     document.body.classList.add('intro-activa');
   splash.classList.remove('hidden');
   video.currentTime = 0;
   video.muted = true;
   video.play().catch(function (e) {
     console.warn('No se pudo reproducir la intro:', e);
-    terminar();                     // si el navegador la bloquea, no dejamos al usuario atrapado
+    terminar();                     
   });
 
-  // Respaldo de seguridad: duración real del video + 3 segundos
+
   const duracion = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 8;
   respaldo = setTimeout(terminar, (duracion + 3) * 1000);
 }
@@ -1557,11 +1552,11 @@ function reproducirIntro(alTerminar) {
 
   function mostrarCara(registro) {
     if (!tarjeta || !caraLogin || !caraRegistro) return;
-    tarjeta.classList.add('is-animating');             // mantiene visibles ambas caras durante el giro
+    tarjeta.classList.add('is-animating');             
     tarjeta.classList.toggle('is-flipped', registro);
     caraLogin.setAttribute('aria-hidden', String(registro));
     caraRegistro.setAttribute('aria-hidden', String(!registro));
-    caraLogin.inert = registro;                         // la cara oculta no recibe foco ni clics
+    caraLogin.inert = registro;                        
     caraRegistro.inert = !registro;
     ['mensajeAuth', 'mensajeRegistro'].forEach(id => { if ($(id)) $(id).textContent = ''; });
     clearTimeout(temporizador);
@@ -1586,7 +1581,7 @@ function reproducirIntro(alTerminar) {
     });
   });
 
-  // Funciones que el backend aún no ofrece: se avisa en lugar de dejar el botón "muerto"
+
   $('linkOlvideContrasena')?.addEventListener('click', e => {
     e.preventDefault();
     if ($('mensajeAuth')) $('mensajeAuth').textContent = 'La recuperación de contraseña aún no está disponible. Contacta al administrador.';
