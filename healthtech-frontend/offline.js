@@ -1,18 +1,15 @@
-// HealthTech TACO - modo sin internet:
-//  1) la pagina abre aunque no haya conexion (service worker, solo en el navegador),
-//  2) muestra la ultima informacion guardada (solo lectura),
-//  3) si se escanea una receta sin internet, la foto queda en espera y se lee sola cuando vuelve la conexion.
+
 (function () {
   'use strict';
   const g = id => document.getElementById(id);
   const esApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
-  // ---------- 1) Pagina disponible sin internet (navegador) ----------
+
   if (!esApp && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 
-  // ---------- Almacen local ----------
+
   let dbP = null;
   function db() {
     if (dbP) return dbP;
@@ -40,7 +37,7 @@
   }
   const uid = () => localStorage.getItem('taco_id') || '';
 
-  // ---------- 2) Ultima informacion guardada ----------
+
   const sinConexion = e => !!e && /No se pudo conectar/i.test(e.message || '');
   let offline = false;
   function aviso(on) {
@@ -77,7 +74,7 @@
     }
   };
 
-  // Al cerrar sesion se borra lo guardado de ese usuario (otra persona podria usar el equipo).
+
   async function borrarDeUsuario(u) {
     if (!u) return;
     const todo = await op('cache', 'readonly', s => s.getAll()).catch(() => []);
@@ -87,14 +84,14 @@
   }
   ['btnSalir', 'btnSalirStaff'].forEach(id => g(id)?.addEventListener('click', () => { borrarDeUsuario(uid()); }, true));
 
-  // ---------- 3) Fotos de recetas en espera ----------
-  let procesando = null;   // id de la foto que se esta leyendo ahora
+
+  let procesando = null;   
   async function listaPendientes() {
     const t = await op('pendientes', 'readonly', s => s.getAll()).catch(() => []);
     return (t || []).filter(p => p.uid === uid());
   }
   window.encolarReceta = async function (archivo) {
-    if (procesando) return;   // ya hay una en espera: no se duplica
+    if (procesando) return;   
     await op('pendientes', 'readwrite', s => s.add({ uid: uid(), archivo, nombre: archivo.name || 'receta.jpg', fecha: Date.now() }));
     await pintarPendientes();
   };
@@ -136,7 +133,7 @@
     tarjeta.style.display = 'none';
     form.requestSubmit();
   }
-  // app.js avisa cuando termina de procesar una receta: ok / cancelado / error
+
   document.addEventListener('receta-procesada', async e => {
     const estado = e.detail && e.detail.estado;
     if (procesando && (estado === 'ok' || estado === 'cancelado')) await op('pendientes', 'readwrite', s => s.delete(procesando)).catch(() => {});
