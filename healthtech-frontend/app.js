@@ -179,9 +179,28 @@ function pintarFicha() {
   (diag.length ? diag : ['No registrados']).forEach(d => { const li = document.createElement('li'); li.textContent = String(d).replace(/[.,;\s]+$/, ''); ul.append(li); });
   programarSyncFicha();
 }
+function confirmadaRealHoy(m) {
+  if (!m || !m.confirmadaHoy) return false;
+  if (m.fechaUltimaConfirmacion) return String(m.fechaUltimaConfirmacion).slice(0, 10) === fechaLocalISO(new Date());
+  return true;
+}
+function textoFechaHoy() {
+  const t = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function estadoDeAyer(m) {
+  const ayer = new Date(); ayer.setDate(ayer.getDate() - 1);
+  const dia = DIAS_SEMANA[(ayer.getDay() + 6) % 7];
+  const dosis = (m.horarioSemanal || {})[dia];
+  if (!dosis || dosis === '0') return '';
+  const f = m.fechaUltimaConfirmacion ? String(m.fechaUltimaConfirmacion).slice(0, 10) : '';
+  return f === fechaLocalISO(ayer) ? 'Ayer: ✓ sí te la tomaste' : '';
+}
 function pintarHoy() {
   const cont = $('contenidoHoy'); if (!cont) return;
   cont.replaceChildren();
+  const fechaHoy = document.createElement('p'); fechaHoy.className = 'hoy-fecha'; fechaHoy.style.cssText = 'font-weight:700;margin:0 0 8px'; fechaHoy.textContent = `Hoy · ${textoFechaHoy()}`;
+  cont.append(fechaHoy);
   const tomas = listaMedicamentosActual.filter(m => { const d = dosisDeHoy(m.horarioSemanal); return d && d !== '0'; });
   if (!listaMedicamentosActual.length) { cont.innerHTML = '<p class="ficha-vacio">Aún no tienes medicamentos. Sube la foto de tu hoja más abajo, en "Escáner de recetas".</p>'; return; }
   if (!tomas.length) { cont.innerHTML = '<p class="ficha-vacio">Hoy no te corresponde tomar ningún medicamento.</p>'; return; }
@@ -195,8 +214,15 @@ function pintarHoy() {
     datos.append(nombre, detalle);
     const pil = document.createElement('div'); pil.className = 'hoy-pastillas'; pil.innerHTML = pastillasSVG(dosisANumero(dosis));
     fila.append(datos, pil);
-    if (m.confirmadaHoy) { const ok = document.createElement('span'); ok.className = 'hoy-hecho'; ok.textContent = '✓ Ya lo tomaste'; fila.append(ok); }
-    else { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-primary'; b.dataset.confirmarHoy = ''; b.dataset.id = m.id; b.textContent = 'Ya lo tomé'; fila.append(b); }
+    if (confirmadaRealHoy(m)) { const ok = document.createElement('span'); ok.className = 'hoy-hecho'; ok.textContent = '✓ Hoy ya te la tomaste'; fila.append(ok); }
+    else {
+      const pend = document.createElement('span'); pend.className = 'hoy-pendiente'; pend.style.cssText = 'display:block;font-weight:600;margin-bottom:6px';
+      pend.textContent = `Hoy te corresponde · ${String(m.horaProgramada || '').slice(0, 5) || '—'}`;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-primary'; b.dataset.confirmarHoy = ''; b.dataset.id = m.id; b.textContent = 'Ya lo tomé';
+      fila.append(pend, b);
+    }
+    const ayerTxt = estadoDeAyer(m);
+    if (ayerTxt) { const ay = document.createElement('small'); ay.className = 'hoy-ayer'; ay.style.cssText = 'display:block;opacity:.75;margin-top:6px'; ay.textContent = ayerTxt; fila.append(ay); }
     cont.append(fila);
   });
 }
@@ -329,7 +355,7 @@ function dosisDeHoy(horarioSemanal) {
 function colorAdherenciaMed(m) {
   const corresponde = dosisDeHoy(m.horarioSemanal) && dosisDeHoy(m.horarioSemanal) !== '0';
   if (!corresponde) return 'verde';
-  if (m.confirmadaHoy) return 'verde';
+  if (confirmadaRealHoy(m)) return 'verde';
   const [h, min] = String(m.horaProgramada || '00:00').split(':').map(Number);
   const ahora = new Date();
   const yaPaso = ahora.getHours() > h || (ahora.getHours() === h && ahora.getMinutes() > (min ?? 0) + 30);
@@ -1085,7 +1111,7 @@ async function cargarMedicamentos() {
       const dosisHoy = dosisDeHoy(m.horarioSemanal);
       const corresponde = dosisHoy && dosisHoy !== '0';
       let accion;
-      if (m.confirmadaHoy) accion = '<p class="muted">Ya confirmaste la toma de hoy.</p>';
+      if (confirmadaRealHoy(m)) accion = '<p class="muted">Ya confirmaste la toma de hoy.</p>';
       else if (corresponde) accion = `<button type="button" class="btn-primary" data-confirmar-toma data-id="${m.id}" style="margin-top:8px">Confirmar toma de hoy</button>`;
       else accion = '<p class="muted">Hoy no corresponde tomar esta pastilla.</p>';
       return `<li><article class="medicamento-item">
@@ -1393,7 +1419,7 @@ function revisarHoraDePastillas() {
   const ahora = new Date();
   const hora = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
   const med = listaMedicamentosActual.find(item => {
-    if (item.confirmadaHoy) return false;
+    if (confirmadaRealHoy(item)) return false;
     const dosisHoy = dosisDeHoy(item.horarioSemanal);
     if (!dosisHoy || dosisHoy === '0') return false;
     return String(item.horaProgramada || '').slice(0, 5) === hora;
