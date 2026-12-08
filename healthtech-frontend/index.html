@@ -155,7 +155,8 @@ body.rol-paciente [data-eliminar-med],body.rol-paciente [data-eliminar-inr]{disp
 <article id="seccionMedicamentos" class="dashboard-card medicina-card"><div class="card-heading"><h2>Medicamentos</h2></div><div class="med-resumen"><strong id="totalMedicamentosResumen">—</strong><span class="muted">registrados en tu cuenta</span></div><a href="#herramientaMedicamentos">Ver y agregar medicamentos ↓</a></article>
 </div><p class="modo-titulo">¿Cómo quieres ingresar tu receta? Elige una opción:</p><div class="modo-ingreso" id="modoIngreso" role="group" aria-label="Cómo quieres ingresar tu receta"><button type="button" id="btnModoIA" class="modo-btn activo" aria-pressed="true">Con IA<small>Saco una foto de mi hoja</small></button><button type="button" id="btnModoManual" class="modo-btn" aria-pressed="false">Escribir a mano<small>Prefiero escribirla yo</small></button></div><div class="herramientas un-modo" id="herramientasIngreso"><section class="herramienta" id="herramientaReceta"><h2>Escáner de recetas</h2><form id="formReceta"><div class="input-group"><input type="file" id="inputImagen" accept="image/*" required aria-label="Foto de la receta"></div><button type="submit" class="btn-primary">Escanear receta con IA</button></form><p id="mensajeReceta" role="status" aria-live="polite"></p><div id="resultadoAlerta" class="hidden"><strong class="resultado-estado"></strong><br><span class="resultado-detalle"></span></div><p class="muted">La lectura de IA puede equivocarse. Comprueba INR y rango con el documento original.</p><button id="btnGuardarINR" type="button" class="btn-primary" disabled>Confirmar y guardar INR leído</button><p id="mensajeGuardarINR" role="status" aria-live="polite"></p></section>
 <section class="herramienta" id="herramientaMedicamentos"><h2>Control de dosis</h2><form id="formMedicamento"><div class="input-group"><label for="medNombre">Medicamento</label><input type="text" id="medNombre" placeholder="Ej: Neosintrom" autocomplete="off" required></div><div class="input-group"><label for="medUnidad">Unidad</label><input type="text" id="medUnidad" placeholder="Ej: comprimido" autocomplete="off" required></div><div class="input-group"><label for="medHora">Hora de toma</label><input type="time" id="medHora" value="17:00" required></div><label for="dia-lunes" class="muted">Dosis semanal:</label><div class="dias-semana input-group"><input type="text" id="dia-lunes" placeholder="Lu" aria-label="Lunes"><input type="text" id="dia-martes" placeholder="Ma" aria-label="Martes"><input type="text" id="dia-miercoles" placeholder="Mi" aria-label="Miércoles"><input type="text" id="dia-jueves" placeholder="Ju" aria-label="Jueves"><input type="text" id="dia-viernes" placeholder="Vi" aria-label="Viernes"><input type="text" id="dia-sabado" placeholder="Sa" aria-label="Sábado"><input type="text" id="dia-domingo" placeholder="Do" aria-label="Domingo"></div><button type="submit" class="btn-primary">Guardar tratamiento</button></form></section>
-<section class="herramienta">
+<div class="herramientas" style="margin-top:0">
+        <section class="herramienta">
           <h2>Lista activa</h2>
           <ul id="listaMedicamentos"></ul>
         </section>
@@ -173,6 +174,13 @@ body.rol-paciente [data-eliminar-med],body.rol-paciente [data-eliminar-inr]{disp
           <div id="tratamientoHistorial" class="tratamiento-historial"></div>
           <button id="btnActualizarHistorial" type="button" class="btn-primary">Actualizar registros</button>
           <ul id="listaHistorial"></ul>
+        </section>
+
+        <section class="herramienta">
+          <h2>Compartir ubicación</h2>
+          <p>Envía tu ubicación actual a un contacto de confianza en caso de emergencia.</p>
+          <button id="btnCompartirUbicacion" type="button" class="btn-primary">Compartir mi ubicación</button>
+          <p id="mensajeUbicacion" role="status" aria-live="polite"></p>
         </section>
 
         <section class="herramienta">
@@ -205,18 +213,12 @@ body.rol-paciente [data-eliminar-med],body.rol-paciente [data-eliminar-inr]{disp
                 var url = new URL('HealthTech.apk', location.href).href;
                 var c = document.getElementById('qrApp');
                 if (typeof QRCode === 'undefined') { c.textContent = 'No se pudo cargar el generador de QR.'; return; }
-                new QRCode(c, { text: url, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+                new QRCode(c, { text: url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M });
               } catch (e) {}
             })();
           </script>
         </section>
-
-        <section class="herramienta">
-          <h2>Compartir ubicación</h2>
-          <p>Envía tu ubicación actual a un contacto de confianza en caso de emergencia.</p>
-          <button id="btnCompartirUbicacion" type="button" class="btn-primary">Compartir mi ubicación</button>
-          <p id="mensajeUbicacion" role="status" aria-live="polite"></p>
-        </section>
+        </div>
       </div>
     </section>
 
