@@ -172,8 +172,6 @@ body.rol-paciente [data-eliminar-med],body.rol-paciente [data-eliminar-inr]{disp
           <h2>Historial INR</h2>
           <div id="tratamientoHistorial" class="tratamiento-historial"></div>
           <button id="btnActualizarHistorial" type="button" class="btn-primary">Actualizar registros</button>
-          <button id="btnEnviarCorreo" type="button" class="btn-primary" style="margin-top:10px">Enviarme mi control por correo</button>
-          <p id="mensajeCorreo" role="status" aria-live="polite"></p>
           <ul id="listaHistorial"></ul>
         </section>
 
@@ -190,6 +188,27 @@ body.rol-paciente [data-eliminar-med],body.rol-paciente [data-eliminar-inr]{disp
             <p class="muted">Si perdiste el QR o no quieres que lo siga usando alguien, crea uno nuevo. El anterior dejará de funcionar y tendrás que entregar el nuevo.</p>
             <button id="btnNuevoQR" type="button" class="btn-eliminar">Crear un QR nuevo</button>
           </details>
+        </section>
+
+        <section class="herramienta" id="descargarApp">
+          <h2>Descargar la aplicación móvil</h2>
+          <p>Instala HealthTech TACO en tu celular Android para recibir las alarmas de tus pastillas. Escanea este código QR con la cámara o toca el botón.</p>
+          <div id="qrApp" style="margin:12px 0;display:flex;justify-content:center"></div>
+          <p style="text-align:center"><a id="btnDescargarApp" class="btn-primary" href="HealthTech.apk" download="HealthTech.apk" style="display:inline-block;text-decoration:none">Descargar la aplicación móvil</a></p>
+          <p class="muted" style="text-align:center;font-size:.85rem">Si el celular pregunta, permite instalar la aplicación desde este origen.</p>
+          <script>
+            (function () {
+              try {
+                if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+                  document.getElementById('descargarApp').hidden = true; return;
+                }
+                var url = new URL('HealthTech.apk', location.href).href;
+                var c = document.getElementById('qrApp');
+                if (typeof QRCode === 'undefined') { c.textContent = 'No se pudo cargar el generador de QR.'; return; }
+                new QRCode(c, { text: url, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+              } catch (e) {}
+            })();
+          </script>
         </section>
 
         <section class="herramienta">
