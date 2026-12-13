@@ -1,5 +1,5 @@
 
-const VERSION = 'ht-v1';
+const VERSION = 'ht-v2';
 const BASE = ['./', 'index.html', 'app.js', 'config.js', 'style.css', 'recetas_biblioteca.js', 'offline.js',
   'qrcode_local.js', 'logo_HealthTech_TACO.jpeg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const EXTERNOS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com'];

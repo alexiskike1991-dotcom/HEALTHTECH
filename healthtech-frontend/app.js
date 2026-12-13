@@ -112,11 +112,11 @@ function pintarBarrasPlan() {
   const hoy = (new Date().getDay() + 6) % 7;
   cont.replaceChildren();
   if (!max) { cont.style.height = 'auto'; cont.textContent = 'Sin dosis registradas.'; if ($('planResumen')) $('planResumen').textContent = ''; return; }
-  cont.style.height = '96px';
+  cont.style.height = '240px';
   totales.forEach((t, i) => {
     const b = document.createElement('div'); b.className = 'barra' + (i === hoy ? ' hoy' : '');
     const v = document.createElement('b'); v.textContent = String(Math.round(t * 100) / 100);
-    const barra = document.createElement('i'); barra.style.height = `${Math.max(6, t / max * 60)}px`;
+    const barra = document.createElement('i'); barra.style.height = `${Math.max(6, t / max * 170)}px`;
     const e = document.createElement('span'); e.textContent = etiquetas[i];
     b.append(v, barra, e); cont.append(b);
   });
@@ -128,13 +128,13 @@ function pintarBarrasINR(registros) {
   const lecturas = registros.filter(r => numeroSeguro(r.valorINR) !== null).slice(0, 7).reverse();
   cont.replaceChildren();
   if (!lecturas.length) { cont.style.height = 'auto'; cont.textContent = 'Aún no hay lecturas de INR.'; return; }
-  cont.style.height = '96px';
+  cont.style.height = '240px';
   const max = Math.max(...lecturas.map(r => numeroSeguro(r.valorINR)), 0.1);
   lecturas.forEach(r => {
     const v = numeroSeguro(r.valorINR);
     const b = document.createElement('div'); b.className = 'barra';
     const t = document.createElement('b'); t.textContent = String(v); t.style.color = COLOR_ESTADO[clasificarLectura(r)] || '#16a34a';
-    const barra = document.createElement('i'); barra.style.height = `${Math.max(6, v / max * 60)}px`; barra.style.background = COLOR_ESTADO[clasificarLectura(r)] || '#16a34a';
+    const barra = document.createElement('i'); barra.style.height = `${Math.max(6, v / max * 170)}px`; barra.style.background = COLOR_ESTADO[clasificarLectura(r)] || '#16a34a';
     const e = document.createElement('span'); e.textContent = fechaLegible(r.fechaLectura).slice(0, 5);
     b.append(t, barra, e); cont.append(b);
   });
@@ -188,13 +188,32 @@ function textoFechaHoy() {
   const t = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+let tomasRecientes = [];
+async function cargarTomasRecientes() {
+  try {
+    const r = await fetchAPI('/tomas/?page_size=100');
+    tomasRecientes = Array.isArray(r.data?.results) ? r.data.results : [];
+  } catch (e) { /* sin internet: se usa solo la ultima confirmacion */ }
+}
+// Devuelve true (te la tomaste), false (no te la tomaste) o null (ayer no te correspondia / no hay datos).
 function estadoDeAyer(m) {
   const ayer = new Date(); ayer.setDate(ayer.getDate() - 1);
   const dia = DIAS_SEMANA[(ayer.getDay() + 6) % 7];
   const dosis = (m.horarioSemanal || {})[dia];
-  if (!dosis || dosis === '0') return '';
-  const f = m.fechaUltimaConfirmacion ? String(m.fechaUltimaConfirmacion).slice(0, 10) : '';
-  return f === fechaLocalISO(ayer) ? 'Ayer: ✓ sí te la tomaste' : '';
+  if (!dosis || dosis === '0') return null;
+  const iso = fechaLocalISO(ayer);
+  const hoyISO = fechaLocalISO(new Date());
+  if (m.fechaUltimaConfirmacion && String(m.fechaUltimaConfirmacion).slice(0, 10) === iso) return true;
+  const propias = tomasRecientes.filter(t => t.medicamento === m.id && t.estado === 'tomada');
+  if (propias.some(t => fechaLocalISO(new Date(t.fechaHora)) === iso)) return true;
+  // Solo se dice "no te la tomaste" si el medicamento ya tenia tomas registradas antes de hoy.
+  const yaEnUso = propias.some(t => fechaLocalISO(new Date(t.fechaHora)) < iso) || (m.fechaUltimaConfirmacion && String(m.fechaUltimaConfirmacion).slice(0, 10) < iso);
+  return yaEnUso ? false : null;
+}
+function horaPasada(m) {
+  const [h, min] = String(m.horaProgramada || '17:00').split(':').map(Number);
+  const ahora = new Date();
+  return ahora.getHours() * 60 + ahora.getMinutes() >= (h || 0) * 60 + (min || 0);
 }
 function pintarHoy() {
   const cont = $('contenidoHoy'); if (!cont) return;
@@ -214,18 +233,37 @@ function pintarHoy() {
     datos.append(nombre, detalle);
     const pil = document.createElement('div'); pil.className = 'hoy-pastillas'; pil.innerHTML = pastillasSVG(dosisANumero(dosis));
     fila.append(datos, pil);
-    if (confirmadaRealHoy(m)) { const ok = document.createElement('span'); ok.className = 'hoy-hecho'; ok.textContent = '✓ Hoy ya te la tomaste'; fila.append(ok); }
-    else {
-      const pend = document.createElement('span'); pend.className = 'hoy-pendiente'; pend.style.cssText = 'display:block;font-weight:600;margin-bottom:6px';
-      pend.textContent = `Hoy te corresponde · ${String(m.horaProgramada || '').slice(0, 5) || '—'}`;
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-primary'; b.dataset.confirmarHoy = ''; b.dataset.id = m.id; b.textContent = 'Ya lo tomé';
-      fila.append(pend, b);
+    const hora = String(m.horaProgramada || '').slice(0, 5) || '—';
+    if (confirmadaRealHoy(m)) {
+      fila.classList.add('hoy-estado-ok');
+      const ok = document.createElement('span'); ok.className = 'hoy-hecho'; ok.textContent = '✓ Hoy ya te la tomaste'; fila.append(ok);
+    } else {
+      const vencida = horaPasada(m);
+      fila.classList.add(vencida ? 'hoy-estado-no' : 'hoy-estado-pend');
+      const caja = document.createElement('div'); caja.className = 'hoy-accion';
+      const pend = document.createElement('span'); pend.className = vencida ? 'hoy-no' : 'hoy-pendiente';
+      pend.textContent = vencida ? `✗ Hoy no te la tomaste (era a las ${hora})` : `Pendiente · hoy a las ${hora}`;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-primary'; b.dataset.confirmarHoy = ''; b.dataset.id = m.id; b.textContent = vencida ? 'Ya la tomé (atrasada)' : 'Ya lo tomé';
+      caja.append(pend, b); fila.append(caja);
     }
-    const ayerTxt = estadoDeAyer(m);
-    if (ayerTxt) { const ay = document.createElement('small'); ay.className = 'hoy-ayer'; ay.style.cssText = 'display:block;opacity:.75;margin-top:6px'; ay.textContent = ayerTxt; fila.append(ay); }
+    const ayer = estadoDeAyer(m);
+    if (ayer !== null) {
+      const ay = document.createElement('div'); ay.className = ayer ? 'hoy-ayer hoy-ayer-ok' : 'hoy-ayer hoy-ayer-no';
+      ay.textContent = ayer ? '✓ Ayer te la tomaste' : '✗ Ayer no te la tomaste';
+      fila.append(ay);
+    }
     cont.append(fila);
   });
 }
+let diaPintadoHoy = fechaLocalISO(new Date()), minutoPintadoHoy = '';
+setInterval(() => {
+  const ahora = new Date(), marca = `${fechaLocalISO(ahora)} ${ahora.getHours()}:${ahora.getMinutes()}`;
+  if (marca === minutoPintadoHoy) return;
+  const cambioDia = fechaLocalISO(ahora) !== diaPintadoHoy;
+  minutoPintadoHoy = marca;
+  if (cambioDia) { diaPintadoHoy = fechaLocalISO(ahora); if (accessToken && typeof cargarMedicamentos === 'function') { cargarMedicamentos(); return; } }
+  if (listaMedicamentosActual.length) pintarHoy();
+}, 20000);
 $('tarjetaHoy')?.addEventListener('click', async e => {
   const b = e.target.closest('[data-confirmar-hoy]'); if (!b) return;
   b.disabled = true; b.textContent = 'Guardando…';
@@ -328,14 +366,19 @@ function numeroSeguro(valor) {
   const numero = Number(texto);
   return Number.isFinite(numero) && numero > 0 && numero < 20 ? numero : null;
 }
+function fechaDesdeTexto(valor) {
+  // "2026-12-31" (solo fecha) se interpreta como día local; si no, se usa Date normal (evita el error de un día menos)
+  const m = String(valor).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(valor);
+}
 function fechaLegible(valor) {
   if (!valor) return 'No registrado';
-  const fecha = new Date(valor);
+  const fecha = fechaDesdeTexto(valor);
   return Number.isNaN(fecha.getTime()) ? 'No registrado' : fecha.toLocaleDateString('es-CL');
 }
 function diasRestantesHasta(valor) {
   if (!valor) return null;
-  const objetivo = new Date(valor);
+  const objetivo = fechaDesdeTexto(valor);
   if (Number.isNaN(objetivo.getTime())) return null;
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   const destino = new Date(objetivo.getFullYear(), objetivo.getMonth(), objetivo.getDate());
@@ -627,7 +670,7 @@ function dibujarCalendario() {
     const cuerpo = document.createElement('div');
     const linea1 = document.createElement('strong');
     linea1.id = 'proximaConsultaTexto';
-    linea1.style.fontSize = '15px';
+    linea1.style.fontSize = '17px';
     linea1.textContent = textoControl;
     cuerpo.append(linea1);
     fila.append(cuerpo);
@@ -644,6 +687,25 @@ $('mesSiguiente')?.addEventListener('click', () => {
   mesCalendario = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth() + 1, 1);
   dibujarCalendario();
 });
+$('formControl')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const msg = $('mensajeControl'), valor = ($('inputControl')?.value || '').trim();
+  const pon = (t, ok) => { if (msg) { msg.textContent = t; msg.style.color = ok ? '#0C8F68' : '#DC2626'; } };
+  if (!valor) { pon('Elige primero la fecha de tu control.', false); return; }
+  if (valor < fechaLocalISO(new Date())) { pon('La fecha no puede ser anterior a hoy.', false); return; }
+  if (!listaMedicamentosActual.length) { pon('Primero guarda tu medicamento (escanea tu receta o escríbela). El control se guarda junto al tratamiento.', false); return; }
+  const boton = e.submitter || e.target.querySelector('button'); if (boton) boton.disabled = true;
+  pon('Guardando…', true);
+  try {
+    for (const m of listaMedicamentosActual) await fetchAPI(`/medicamentos/${m.id}/`, { method: 'PATCH', body: JSON.stringify({ proximoControl: valor }) });
+    await cargarMedicamentos();
+    const [an, me] = valor.split('-').map(Number); mesCalendario = new Date(an, me - 1, 1); dibujarCalendario();
+    pon(`✓ Control guardado para el ${formatearFechaISO(valor)}.`, true);
+    $('inputControl').value = '';
+  } catch (err) { pon(err.message || 'No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.', false); }
+  finally { if (boton) boton.disabled = false; }
+});
+if ($('inputControl')) $('inputControl').min = fechaLocalISO(new Date());
 dibujarCalendario();
 if (accessToken && idUsuario) mostrarPanel();
 if ($('btnGuardarINR')) $('btnGuardarINR').style.display = 'none';
@@ -1098,6 +1160,7 @@ async function cargarMedicamentos() {
     const datos = await fetchAPI('/medicamentos/?page_size=100&ordering=nombre');
     if (sesionAlSolicitar !== sesion || tokenAlSolicitar !== accessToken) return;
     listaMedicamentosActual = Array.isArray(datos.data?.results) ? datos.data.results : [];
+    await cargarTomasRecientes();
     fichaCarga.med = true; verificarFicha();
     contadorMedicamentos();
     dibujarCalendario();
@@ -1289,10 +1352,10 @@ async function iniciarStaff(rol) {
   if ($('staffNombre')) $('staffNombre').textContent = localStorage.getItem('taco_nombre') || 'Usuario';
   if ($('staffRolEtiqueta')) $('staffRolEtiqueta').textContent = admin ? 'Super usuario' : 'Enfermería';
   if ($('staffTitulo')) $('staffTitulo').textContent = admin ? 'Panel del super usuario' : 'Panel de enfermería';
-  if ($('staffSubtitulo')) $('staffSubtitulo').textContent = admin ? 'Puedes ver y modificar todo, y asignar roles.' : 'Ves las pastillas y horarios de cada paciente y puedes eliminar recetas repetidas o antiguas.';
+  if ($('staffSubtitulo')) $('staffSubtitulo').textContent = admin ? 'Puedes ver y modificar todo, y asignar roles.' : 'Ves las dosis diarias y las recetas cargadas de cada paciente, y puedes cambiar la hora de toma. Eliminar lo hace el super usuario.';
   $('staffAdmin')?.classList.toggle('hidden', !admin);
   const vs = $('vistaStaff'); if (vs) { vs.classList.toggle('es-admin', admin); vs.classList.toggle('es-enfermero', !admin); }
-  if ($('staffBanner')) $('staffBanner').textContent = admin ? 'PERFIL SUPER USUARIO · ADMINISTRADOR (puede modificar todo)' : 'PERFIL ENFERMERO/A · VE TRATAMIENTOS Y ELIMINA DUPLICADOS (no edita)';
+  if ($('staffBanner')) $('staffBanner').textContent = admin ? 'PERFIL SUPER USUARIO · ADMINISTRADOR (puede modificar todo)' : 'PERFIL ENFERMERO/A · VE DOSIS Y RECETAS Y CAMBIA LA HORA DE TOMA (no elimina)';
   const link = $('linkAdminDjango'); if (link) link.href = `${String(API_BASE_URL).trim().replace(/\/+$/, '')}/admin/`;
   await cargarStaff();
   if (admin) await cargarRolesStaff();
@@ -1338,8 +1401,8 @@ function pintarStaff() {
         fila.append(ul);
       }
       const ac = elem('div', 'staff-acciones');
-      if (admin) { const bh = elem('button', '', 'Cambiar hora'); bh.type = 'button'; bh.dataset.staffHora = m.id; bh.dataset.actual = m.hora || ''; ac.append(bh); }
-      const be = elem('button', 'peligro', 'Eliminar medicamento'); be.type = 'button'; be.dataset.staffEliminar = m.id; be.dataset.nombre = m.nombre; ac.append(be);
+      const bh = elem('button', '', 'Cambiar hora'); bh.type = 'button'; bh.dataset.staffHora = m.id; bh.dataset.actual = m.hora || ''; ac.append(bh);
+      if (admin) { const be = elem('button', 'peligro', 'Eliminar medicamento'); be.type = 'button'; be.dataset.staffEliminar = m.id; be.dataset.nombre = m.nombre; ac.append(be); }
       fila.append(ac);
       card.append(fila);
     });
@@ -1352,20 +1415,39 @@ function pintarStaff() {
         const f = elem('div', dup ? 'staff-lectura es-dup' : 'staff-lectura');
         const info = elem('span', '', `${fechaHoraCorta(l.fecha).split(',')[0]} · INR ${l.valor} (rango ${l.min} a ${l.max})`);
         if (dup) info.append(elem('span', 'staff-dup', 'REPETIDA'));
-        const b = elem('button', 'peligro', 'Eliminar'); b.type = 'button'; b.dataset.staffEliminarInr = l.id; b.dataset.nombre = `INR ${l.valor} del ${fechaHoraCorta(l.fecha).split(',')[0]}`;
-        f.append(info, b); bloque.append(f);
+        f.append(info);
+        if (admin) { const b = elem('button', 'peligro', 'Eliminar'); b.type = 'button'; b.dataset.staffEliminarInr = l.id; b.dataset.nombre = `INR ${l.valor} del ${fechaHoraCorta(l.fecha).split(',')[0]}`; f.append(b); }
+        bloque.append(f);
       });
       card.append(bloque);
     }
+    const brec = elem('div', 'staff-recetas');
+    const btnRec = elem('button', '', 'Ver recetas cargadas'); btnRec.type = 'button'; btnRec.dataset.staffRecetas = p.id;
+    brec.append(btnRec, elem('div', 'staff-recetas-lista'));
+    card.append(brec);
     cont.append(card);
   });
 }
 $('staffBuscar')?.addEventListener('input', pintarStaff);
 $('btnStaffActualizar')?.addEventListener('click', async () => { await cargarStaff(); if (staffRol === 'admin') await cargarRolesStaff(); });
 $('staffLista')?.addEventListener('click', async e => {
-  const bh = staffRol === 'admin' ? e.target.closest('[data-staff-hora]') : null, be = e.target.closest('[data-staff-eliminar]'), bi = e.target.closest('[data-staff-eliminar-inr]');
+  const bh = e.target.closest('[data-staff-hora]'), be = staffRol === 'admin' ? e.target.closest('[data-staff-eliminar]') : null, bi = staffRol === 'admin' ? e.target.closest('[data-staff-eliminar-inr]') : null, br = e.target.closest('[data-staff-recetas]'), bd = staffRol === 'admin' ? e.target.closest('[data-staff-receta-borrar]') : null, bv = e.target.closest('[data-staff-receta-ver]');
   try {
-    if (bi) {
+    if (br) {
+      const lista = br.parentElement.querySelector('.staff-recetas-lista'); lista.textContent = 'Cargando recetas…';
+      await pintarRecetasStaff(br.dataset.staffRecetas, lista);
+    } else if (bv) {
+      const res = await fetch(`${API}/recetas/${bv.dataset.staffRecetaVer}/imagen/`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      if (!res.ok) throw new Error('No se pudo abrir la receta.');
+      const url = URL.createObjectURL(await res.blob());
+      const o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:12px';
+      o.innerHTML = `<img src="${url}" alt="Receta" style="max-width:100%;max-height:100%;object-fit:contain"><button type="button" style="position:absolute;top:14px;right:14px;padding:12px 18px;border-radius:10px;border:0;font-size:18px">Cerrar</button>`;
+      o.addEventListener('click', () => { o.remove(); URL.revokeObjectURL(url); }); document.body.append(o);
+    } else if (bd) {
+      if (!confirm('¿Eliminar esta receta? No se puede deshacer.')) return;
+      await fetchAPI(`/recetas/${bd.dataset.staffRecetaBorrar}/`, { method: 'DELETE' });
+      await pintarRecetasStaff(bd.dataset.paciente, bd.closest('.staff-recetas-lista'));
+    } else if (bi) {
       if (!confirm(`¿Eliminar la lectura ${bi.dataset.nombre}? No se puede deshacer.`)) return;
       await fetchAPI(`/registros-inr/${bi.dataset.staffEliminarInr}/`, { method: 'DELETE' });
       await cargarStaff();
@@ -1382,6 +1464,22 @@ $('staffLista')?.addEventListener('click', async e => {
     }
   } catch (err) { alert(err.message || 'No se pudo completar la acción.'); }
 });
+async function pintarRecetasStaff(idPaciente, lista) {
+  const r = await fetchAPI(`/recetas/?usuario=${encodeURIComponent(idPaciente)}`);
+  const recetas = Array.isArray(r.data) ? r.data : [];
+  lista.replaceChildren();
+  if (!recetas.length) { lista.append(elem('p', 'muted', 'Este paciente aún no tiene recetas cargadas.')); return; }
+  recetas.forEach(rc => {
+    const d = rc.datos || {};
+    const fila = elem('div', 'staff-receta-fila');
+    const fecha = new Date(rc.creada).toLocaleDateString('es-CL', { day: '2-digit', month: 'long', year: 'numeric' });
+    const info = elem('span', '', `${fecha}${d.inr != null ? ` · INR ${d.inr}` : ''}${(d.medicamentos || []).length ? ` · ${d.medicamentos.join(', ')}` : ''}`);
+    const ver = elem('button', '', 'Ver'); ver.type = 'button'; ver.dataset.staffRecetaVer = rc.id;
+    fila.append(info, ver);
+    if (staffRol === 'admin') { const del = elem('button', 'peligro', 'Eliminar'); del.type = 'button'; del.dataset.staffRecetaBorrar = rc.id; del.dataset.paciente = idPaciente; fila.append(del); }
+    lista.append(fila);
+  });
+}
 async function cargarRolesStaff() {
   const cont = $('staffRoles'); if (!cont) return;
   try {

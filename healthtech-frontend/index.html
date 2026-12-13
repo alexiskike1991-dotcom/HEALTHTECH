@@ -123,7 +123,83 @@ body.rol-paciente [data-eliminar-med],body.rol-paciente [data-eliminar-inr]{disp
 .staff-lectura{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid #eaf2ee;font-size:15px}
 .staff-lectura.es-dup{background:#fffbeb}
 .staff-acciones .peligro,.staff-lectura .peligro{border-color:#dc2626;color:#b91c1c}
-</style></head>
+</style><style id="ajustes-uniformes">
+/* === Letras: nada menor a 14 px, todo legible === */
+.dashboard-nav a{font-size:16px}
+.btn-salir{font-size:15px;padding:9px 14px}
+.perfil-usuario small{font-size:14px}
+.card-heading h2{font-size:20px}
+.card-heading .muted,.card-heading span{font-size:15px}
+.calendario-semana{font-size:15px}
+.calendario-dia{font-size:17px}
+.cal-nav strong{font-size:16px}
+.cita-fila time,.cita-fila strong,#proximaConsultaTexto{font-size:17px!important}
+.cita-fila small{font-size:15px}
+.clima-sub{font-size:15px}.clima-dia{font-size:14px;min-width:44px}.clima-dia strong{font-size:15px}
+.progreso-principal .muted,.progreso-card .muted{font-size:15px}
+.rr-cuenta{font-size:1.15rem}
+.barras-reales .barra b{font-size:15px}
+.barras-reales .barra span{font-size:14px}
+.tratamiento-card .muted,#planResumen{font-size:15px}
+.reporte-resumen{font-size:17px}
+.reporte-vacio{font-size:16px}
+.meses{font-size:14px}
+.nota-demo{font-size:14px}
+.med-resumen .muted,.medicina-card a{font-size:16px}
+.medicamento-item h3{font-size:19px}
+.medicamento-item p,.historial-item p{font-size:16px}
+.medicamento-item .btn-primary{font-size:16px;padding:12px}
+.herramienta h2{font-size:22px}
+.herramienta p,.herramienta .muted,.herramienta label{font-size:16px}
+.herramienta .btn-primary{font-size:17px}
+.herramienta input,.herramienta select{font-size:17px}
+.dias-semana input{font-size:16px}
+.herramienta ul article h3{font-size:17px}
+#qrEnlaceTexto{font-size:14px!important}
+
+/* === Sin huecos blancos: las tarjetas se llenan y se reparten parejo === */
+.dashboard-grid{align-items:stretch}
+.dashboard-card{min-height:0;display:flex;flex-direction:column}
+.dashboard-card .card-heading{flex:none}
+.dashboard-card.progreso-card,.dashboard-card.tratamiento-card,.dashboard-card.medicina-card,.dashboard-card.video-card{justify-content:space-between}
+.progreso-card .barras-reales,.tratamiento-card .barras-reales{margin-top:22px}
+.reporte-card{justify-content:space-between}.reporte-card .reporte-grafico{min-height:150px;width:100%}
+.herramientas:not(.un-modo){display:block;column-count:2;column-gap:18px}
+.herramientas:not(.un-modo)>.herramienta{break-inside:avoid;margin:0 0 18px;display:inline-block;width:100%}
+@media(max-width:900px){.herramientas:not(.un-modo){column-count:1}}
+
+/* === Tu toma de hoy === */
+.hoy-item{flex-direction:row;align-items:center}
+.hoy-fecha{font-size:18px}
+.hoy-accion{display:flex;flex-direction:column;gap:8px;min-width:220px}
+.hoy-pendiente{font-size:20px;font-weight:700;color:#b45309}
+.hoy-no{font-size:20px;font-weight:700;color:#DC2626}
+.hoy-hecho{font-size:22px}
+.hoy-estado-ok{border-left:8px solid #00A878}
+.hoy-estado-pend{border-left:8px solid #F2B705}
+.hoy-estado-no{border-left:8px solid #DC2626;background:#FDECEC}
+.hoy-ayer{flex:1 1 100%;font-size:19px;font-weight:700;padding-top:10px;border-top:1px dashed #b6d9cd}
+.hoy-ayer-ok{color:#0C8F68}.hoy-ayer-no{color:#DC2626}
+.hoy-item .btn-primary{width:100%}
+
+/* === Guardar control médico === */
+.form-control{margin-top:14px;padding-top:14px;border-top:1px solid #eaf2ee}
+.form-control label{display:block;font-size:17px;font-weight:600;color:var(--verde-oscuro);margin-bottom:8px}
+.fila-control{display:flex;gap:10px;flex-wrap:wrap}
+.fila-control input{flex:1 1 160px;min-width:0;padding:12px;font-size:17px;border:1px solid var(--gris-borde);border-radius:12px}
+.fila-control .btn-primary{flex:0 0 auto;width:auto;padding:12px 20px;font-size:17px}
+#mensajeControl{margin:8px 0 0;font-size:16px;font-weight:600}
+
+/* === Panel del personal === */
+.staff-paciente .sub{font-size:16px}
+.staff-med .muted{font-size:16px}
+.staff-acciones button,.staff-recetas button{font-size:16px;padding:10px 16px;border:1px solid var(--gris-borde);border-radius:10px;background:#fff;color:var(--verde-oscuro);cursor:pointer;margin:6px 8px 0 0}
+.staff-acciones button.peligro,.staff-receta-fila button.peligro{color:#DC2626;border-color:#DC2626}
+.staff-recetas{margin-top:12px;padding-top:10px;border-top:1px solid #eaf2ee}
+.staff-receta-fila{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 0;font-size:16px;border-bottom:1px solid #f0f5f2}
+.staff-receta-fila button{margin:0}
+</style>
+</head>
 <body>
    <div id="splash-screen" class="hidden">
   <video id="intro-video" muted playsinline preload="auto">
@@ -147,7 +223,7 @@ body.rol-paciente [data-eliminar-med],body.rol-paciente [data-eliminar-inr]{disp
 <section id="tarjetaHoy" class="ficha-grande ficha-hoy" aria-label="Tu toma de hoy"><h2>Tu toma de hoy</h2><div id="contenidoHoy"><p class="ficha-vacio">Cargando…</p></div></section>
 <section id="fichaMedica" class="ficha-grande" aria-label="Mi ficha médica"><h2>Mi ficha médica</h2><div class="ficha-filas"><div class="ficha-fila"><span class="ficha-etiqueta">Médico tratante</span><strong id="fichaMedico">No registrado</strong></div><div class="ficha-fila"><span class="ficha-etiqueta">Último control</span><strong id="fichaUltimoControl">No registrado</strong></div><div class="ficha-fila"><span class="ficha-etiqueta">Próximo control</span><strong id="fichaProximoControl">No registrado</strong></div><div class="ficha-fila ficha-ancha"><span class="ficha-etiqueta">Diagnósticos</span><ul id="fichaDiagnosticos" class="ficha-lista"><li>No registrados</li></ul></div></div></section>
 <div class="dashboard-grid">
-<article id="seccionCitas" class="dashboard-card citas-card"><div class="card-heading"><h2>Próximas citas</h2><span class="muted">Agenda</span></div><div class="cal-nav"><button type="button" id="mesAnterior" class="btn-social">‹</button><strong id="tituloMesCalendario" class="muted">—</strong><button type="button" id="mesSiguiente" class="btn-social">›</button></div><div class="calendario" id="calendarioPanel"></div><div id="detalleProximoControl"><div class="cita-fila"><time>—</time><div><strong id="proximaConsultaTexto">Próxima consulta</strong><small id="medicoTratante">Sin información disponible</small></div></div></div></article>
+<article id="seccionCitas" class="dashboard-card citas-card"><div class="card-heading"><h2>Próximas citas</h2><span class="muted">Agenda</span></div><div class="cal-nav"><button type="button" id="mesAnterior" class="btn-social">‹</button><strong id="tituloMesCalendario" class="muted">—</strong><button type="button" id="mesSiguiente" class="btn-social">›</button></div><div class="calendario" id="calendarioPanel"></div><div id="detalleProximoControl"><div class="cita-fila"><time>—</time><div><strong id="proximaConsultaTexto">Próxima consulta</strong><small id="medicoTratante">Sin información disponible</small></div></div></div><form id="formControl" class="form-control" novalidate><label for="inputControl">Guardar mi próximo control médico</label><div class="fila-control"><input type="date" id="inputControl" required><button type="submit" class="btn-primary">Guardar control</button></div><p id="mensajeControl" role="status" aria-live="polite"></p></form></article>
 <article id="tarjetaIndicadorINR" class="dashboard-card progreso-card"><div class="card-heading"><h2>Datos de salud</h2><span class="muted">Registros guardados</span></div><div class="progreso-principal"><svg class="gauge-inr" viewBox="0 0 120 120" aria-hidden="true"><circle class="gauge-bg" cx="60" cy="60" r="52"/><circle class="gauge-fg" id="gaugeINRCirculo" cx="60" cy="60" r="52" stroke-dasharray="0 326.7"/></svg><div><div class="progreso-numero" id="ultimoINRPanel">—</div><span class="muted">Último INR confirmado</span></div><div class="resumen-rango"><div class="rr-linea">Tu rango: <b id="ultimoRangoPanel">—</b></div><div class="rr-estado" id="estadoRangoPanel">—</div><div class="rr-cuenta" id="cuentaRangoPanel"></div></div></div><div id="barrasINR" class="barras-reales" role="img" aria-label="Últimas lecturas de INR"></div></article>
 <article id="seccionTratamiento" class="dashboard-card tratamiento-card"><div class="card-heading"><h2>Plan de tratamiento</h2></div><strong class="plan-numero" id="totalMedicamentos">—</strong><span class="muted">medicamentos guardados</span><div id="planBarras" class="barras-reales barras-plan" role="img" aria-label="Comprimidos por día de la semana"></div><p class="muted" id="planResumen" style="margin-top:8px"></p></article>
 <article class="dashboard-card video-card"><div class="card-heading"><h2>Clima</h2><span class="muted" id="climaCiudadNombre">—</span></div><div id="climaContenido"><p class="muted">Obteniendo tu ubicación…</p></div></article>
