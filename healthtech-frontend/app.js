@@ -234,23 +234,33 @@ function pintarHoy() {
     const pil = document.createElement('div'); pil.className = 'hoy-pastillas'; pil.innerHTML = pastillasSVG(dosisANumero(dosis));
     fila.append(datos, pil);
     const hora = String(m.horaProgramada || '').slice(0, 5) || '—';
+    const ayer = estadoDeAyer(m);
     if (confirmadaRealHoy(m)) {
       fila.classList.add('hoy-estado-ok');
       const ok = document.createElement('span'); ok.className = 'hoy-hecho'; ok.textContent = '✓ Hoy ya te la tomaste'; fila.append(ok);
     } else {
       const vencida = horaPasada(m);
-      fila.classList.add(vencida ? 'hoy-estado-no' : 'hoy-estado-pend');
       const caja = document.createElement('div'); caja.className = 'hoy-accion';
-      const pend = document.createElement('span'); pend.className = vencida ? 'hoy-no' : 'hoy-pendiente';
-      pend.textContent = vencida ? `✗ Hoy no te la tomaste (era a las ${hora})` : `Pendiente · hoy a las ${hora}`;
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-primary'; b.dataset.confirmarHoy = ''; b.dataset.id = m.id; b.textContent = vencida ? 'Ya la tomé (atrasada)' : 'Ya lo tomé';
-      caja.append(pend, b); fila.append(caja);
-    }
-    const ayer = estadoDeAyer(m);
-    if (ayer !== null) {
-      const ay = document.createElement('div'); ay.className = ayer ? 'hoy-ayer hoy-ayer-ok' : 'hoy-ayer hoy-ayer-no';
-      ay.textContent = ayer ? '✓ Ayer te la tomaste' : '✗ Ayer no te la tomaste';
-      fila.append(ay);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-primary'; b.dataset.confirmarHoy = ''; b.dataset.id = m.id;
+      if (!vencida && ayer !== null) {
+        // De 00:00 hasta la hora de la toma: el mensaje principal es el de AYER.
+        fila.classList.add(ayer ? 'hoy-estado-ok' : 'hoy-estado-no');
+        const t = document.createElement('span'); t.className = ayer ? 'hoy-hecho' : 'hoy-no'; t.textContent = ayer ? '✓ Ayer te la tomaste' : '✗ Ayer no te la tomaste';
+        const peq = document.createElement('small'); peq.className = 'hoy-peq'; peq.textContent = `Hoy te toca a las ${hora}`;
+        b.textContent = 'Ya lo tomé hoy';
+        caja.append(t, peq, b);
+      } else if (vencida) {
+        fila.classList.add('hoy-estado-no');
+        const t = document.createElement('span'); t.className = 'hoy-no'; t.textContent = `✗ Hoy no te la tomaste (era a las ${hora})`;
+        b.textContent = 'Ya la tomé (atrasada)';
+        caja.append(t, b);
+      } else {
+        fila.classList.add('hoy-estado-pend');
+        const t = document.createElement('span'); t.className = 'hoy-pendiente'; t.textContent = `Pendiente · hoy a las ${hora}`;
+        b.textContent = 'Ya lo tomé';
+        caja.append(t, b);
+      }
+      fila.append(caja);
     }
     cont.append(fila);
   });
