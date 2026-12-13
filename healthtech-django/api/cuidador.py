@@ -51,6 +51,11 @@ class FichaCuidadorView(APIView):
     """El paciente sincroniza aquí los datos de su ficha que solo viven en su navegador."""
     permission_classes = [IsAuthenticated]
 
+    def get(self, request):
+        """Devuelve la ficha guardada, para recuperarla al volver a entrar o cambiar de aparato."""
+        enlace, _ = EnlaceCuidador.objects.get_or_create(usuario=request.user)
+        return Response(limpiar_ficha(enlace.ficha))
+
     def put(self, request):
         enlace, _ = EnlaceCuidador.objects.get_or_create(usuario=request.user)
         enlace.ficha = limpiar_ficha(request.data)

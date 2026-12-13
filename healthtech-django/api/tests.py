@@ -242,6 +242,18 @@ class PermisosTests(BaseTest):
         self.assertEqual(self.client.patch(f'{BASE}/medicamentos/{med.id}/',
                                            {'proximoControl': '2099-01-04', 'horaProgramada': '03:00'}).status_code, 403)
 
+    def test_la_ficha_se_guarda_y_se_recupera(self):
+        self.login(self.ana)
+        ficha = {'medico': 'Cristian Cabrera', 'ultimoControl': '2026-12-07', 'proximoControl': '2027-01-04',
+                 'diagnosticos': ['ACV isquemico']}
+        self.assertEqual(self.client.put(f'{BASE}/cuidador/ficha/', ficha, format='json').status_code, 200)
+        r = self.client.get(f'{BASE}/cuidador/ficha/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['data']['medico'], 'Cristian Cabrera')
+        self.assertEqual(r.json()['data']['diagnosticos'], ['ACV isquemico'])
+        self.login(self.beto)
+        self.assertEqual(self.client.get(f'{BASE}/cuidador/ficha/').json()['data']['medico'], '')
+
     def test_enfermero_solo_cambia_la_hora_de_toma(self):
         med = self.crear_med(self.ana)
         self.login(self.medico)
