@@ -235,7 +235,14 @@ function pintarHoy() {
     fila.append(datos, pil);
     const hora = String(m.horaProgramada || '').slice(0, 5) || '—';
     const ayer = estadoDeAyer(m);
-    if (confirmadaRealHoy(m)) {
+    if (confirmadaRealHoy(m) && !horaPasada(m) && ayer !== null) {
+      // Ya la registro hoy, pero todavia no es la hora: el titular sigue siendo el de AYER (cambia a las 17:00).
+      fila.classList.add(ayer ? 'hoy-estado-ok' : 'hoy-estado-no');
+      const caja = document.createElement('div'); caja.className = 'hoy-accion';
+      const t = document.createElement('span'); t.className = ayer ? 'hoy-hecho' : 'hoy-no'; t.textContent = ayer ? '✓ Ayer te la tomaste' : '✗ Ayer no te la tomaste';
+      const peq = document.createElement('small'); peq.className = 'hoy-peq'; peq.textContent = `Hoy ya la anotaste ✓ · a las ${hora} aquí dirá "Hoy ya te la tomaste"`;
+      caja.append(t, peq); fila.append(caja);
+    } else if (confirmadaRealHoy(m)) {
       fila.classList.add('hoy-estado-ok');
       const ok = document.createElement('span'); ok.className = 'hoy-hecho'; ok.textContent = '✓ Hoy ya te la tomaste'; fila.append(ok);
     } else {
@@ -1085,7 +1092,7 @@ $('formReceta')?.addEventListener('submit', async e => {
   if (!accessToken) { if (mensaje) mensaje.textContent = 'Inicia sesión para analizar la receta.'; return; }
   const textoBoton = boton?.textContent;
   if (boton) { boton.disabled = true; boton.textContent = 'Analizando...'; }
-  if (mensaje) mensaje.textContent = 'Analizando imagen con IA...';
+  if (mensaje) { mensaje.textContent = 'Analizando imagen con IA...'; mensaje.style.color = ''; }
   resultado?.classList.add('hidden');
   const formData = new FormData(); formData.append('imagen', archivo);
   try {
@@ -1170,7 +1177,7 @@ $('formReceta')?.addEventListener('submit', async e => {
       await window.encolarReceta(archivo);
       if ($('inputImagen')) $('inputImagen').value = '';
       if (mensaje) mensaje.textContent = 'Sin internet: guardé la foto de tu receta. Se leerá sola cuando vuelva la conexión.';
-    } else if (mensaje) mensaje.textContent = error.message || 'No se pudo conectar con el servidor. Revisa que esté encendido.';
+    } else if (mensaje) { mensaje.textContent = error.message || 'No se pudo conectar con el servidor. Revisa que esté encendido.'; mensaje.style.color = '#DC2626'; }
     document.dispatchEvent(new CustomEvent('receta-procesada', { detail: { estado: 'error' } }));
   } finally {
     if (boton) { boton.disabled = false; boton.textContent = textoBoton; }
