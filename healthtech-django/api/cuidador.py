@@ -1,4 +1,7 @@
 """Vista de cuidador: enlace permanente (QR) de SOLO LECTURA a la ficha del paciente."""
+import re
+from datetime import date
+
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -17,7 +20,20 @@ class EnlaceInvalido(APIException):
 
 
 def _texto(v, largo=120):
-    return str(v).strip()[:largo] if v is not None else ''
+    texto = str(v).strip()[:largo] if v is not None else ''
+    return re.sub(r'[<>\x00-\x1f]', '', texto)
+
+
+def _fecha(v):
+    """Solo una fecha real AAAA-MM-DD; si no, queda vacía."""
+    texto = _texto(v, 10)
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', texto):
+        return ''
+    try:
+        date.fromisoformat(texto)
+    except ValueError:
+        return ''
+    return texto
 
 
 def limpiar_ficha(datos):
@@ -27,8 +43,8 @@ def limpiar_ficha(datos):
     diag = [_texto(d, 200) for d in diag[:15]] if isinstance(diag, list) else []
     return {
         'medico': _texto(datos.get('medico')),
-        'ultimoControl': _texto(datos.get('ultimoControl'), 10),
-        'proximoControl': _texto(datos.get('proximoControl'), 10),
+        'ultimoControl': _fecha(datos.get('ultimoControl')),
+        'proximoControl': _fecha(datos.get('proximoControl')),
         'diagnosticos': [d for d in diag if d],
     }
 

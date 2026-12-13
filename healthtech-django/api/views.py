@@ -264,6 +264,8 @@ class RutView(APIView):
         perfil, _ = PerfilUsuario.objects.get_or_create(usuario=request.user)
         if perfil.rut:
             raise PermissionDenied('Tu RUT ya está registrado. Para cambiarlo, pide ayuda al super usuario.')
+        if PerfilUsuario.objects.filter(rut=rut).exclude(pk=perfil.pk).exists():
+            raise ValidationError({'rut': ['Este RUT ya tiene una cuenta registrada.']})
         perfil.rut = rut
         perfil.save(update_fields=['rut'])
         return Response({'rut': rut})

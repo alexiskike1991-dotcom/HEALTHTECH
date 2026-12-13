@@ -32,13 +32,42 @@ def limpiar_texto(valor):
     return ' '.join(valor.split())
 
 
+DOSIS_MAX = 10  # comprimidos por toma: más que esto es casi seguro un error de tipeo
+
+
+def valor_dosis(texto):
+    """Convierte 1, 1/2, 1+1/4 o 1,5 a número (para poner un tope razonable)."""
+    texto = texto.replace(',', '.')
+    total = 0.0
+    for parte in texto.split('+'):
+        if '/' in parte:
+            a, b = parte.split('/')
+            total += float(a) / float(b)
+        else:
+            total += float(parte)
+    return total
+
+
 def validar_dosis(valor):
     texto = '' if valor is None else str(valor).strip()
     if isinstance(valor, bool):
         raise serializers.ValidationError('Dosis inválida.')
     if texto and not DOSIS_RE.match(texto):
         raise serializers.ValidationError(f'Dosis inválida: "{texto}". Usa formatos como 1, 1/2 o 1+1/4.')
+    if texto and valor_dosis(texto) > DOSIS_MAX:
+        raise serializers.ValidationError(f'Dosis demasiado alta: "{texto}". El máximo permitido es {DOSIS_MAX} por toma.')
     return texto
+
+
+def validar_nombre_persona(valor):
+    """Nombre y apellido reales: solo letras, espacios, guion, apóstrofe o punto; al menos 2 palabras."""
+    valor = limpiar_texto(valor)
+    if any(not (c.isalpha() or c in " '-.") for c in valor):
+        raise serializers.ValidationError('El nombre solo puede tener letras (sin números ni símbolos).')
+    palabras = [p for p in re.split(r"[ ]+", valor) if sum(c.isalpha() for c in p) >= 2]
+    if len(palabras) < 2:
+        raise serializers.ValidationError('Escribe tu nombre y apellido (por ejemplo: Ana Pérez).')
+    return valor
 
 
 
@@ -69,16 +98,21 @@ class RegistroUsuarioSerializer(serializers.Serializer):
                                      style={'input_type': 'password'})
 
     def validate_nombre(self, value):
-        return limpiar_texto(value)
+        return validar_nombre_persona(value)
 
     def validate_rut(self, value):
         rut = normalizar_rut(value)
         if not rut:
             raise serializers.ValidationError('El RUT no es válido. Escríbelo con su dígito verificador, por ejemplo 12.345.678-5.')
+        if PerfilUsuario.objects.filter(rut=rut).exists():
+            raise serializers.ValidationError('Este RUT ya tiene una cuenta registrada.')
         return rut
 
     def validate_email(self, value):
         value = value.strip().lower()
+        dominio = value.rsplit('@', 1)[-1]
+        if '.' not in dominio or dominio.startswith('.') or dominio.endswith('.') or '..' in value:
+            raise serializers.ValidationError('Escribe un correo completo, por ejemplo nombre@dominio.cl.')
         if User.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError('Este correo ya está registrado.')
         return value
@@ -130,7 +164,12 @@ class MedicamentoSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'usuario', 'confirmadaHoy', 'fechaUltimaConfirmacion')
 
     def validate_nombre(self, value):
-        return limpiar_texto(value)
+        value = limpiar_texto(value)
+        user = self.context['request'].user if self.context.get('request') else None
+        if self.instance is None and user is not None and Medicamento.objects.filter(
+                usuario=user, nombre__iexact=value).exists():
+            raise serializers.ValidationError(f'Ya tienes cargado "{value}". Edítalo en lugar de crearlo de nuevo.')
+        return value
 
     def validate_unidadPastilla(self, value):
         return limpiar_texto(value)
@@ -160,6 +199,8 @@ class MedicamentoSerializer(serializers.ModelSerializer):
         sin_cambios = self.instance is not None and self.instance.proximoControl == value
         if value and value < timezone.localdate() and not sin_cambios:
             raise serializers.ValidationError('La fecha del próximo control no puede estar en el pasado.')
+        if value and value > timezone.localdate() + timedelta(days=730):
+            raise serializers.ValidationError('La fecha del próximo control es demasiado lejana.')
         return value
 
     def to_representation(self, instance):

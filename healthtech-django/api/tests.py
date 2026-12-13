@@ -111,7 +111,7 @@ class FormatoJSONTests(BaseTest):
 class AutenticacionTests(BaseTest):
     def test_registro_ok_devuelve_jwt(self):
         r = self.client.post(f'{BASE}/auth/registro/',
-                             {'nombre': 'Carla', 'email': 'Carla@Correo.cl', 'rut': '12.345.678-5', 'password': CLAVE})
+                             {'nombre': 'Carla Soto', 'email': 'Carla@Correo.cl', 'rut': '12.345.678-5', 'password': CLAVE})
         self.assertEqual(r.status_code, 201)
         datos = r.json()['data']
         self.assertTrue(datos['access'] and datos['refresh'])
@@ -121,7 +121,7 @@ class AutenticacionTests(BaseTest):
 
     def test_registro_guarda_el_rut_normalizado(self):
         r = self.client.post(f'{BASE}/auth/registro/', {
-            'nombre': 'Rita', 'email': 'rita@correo.cl', 'rut': '17.821.966-9', 'password': CLAVE})
+            'nombre': 'Rita Rojas', 'email': 'rita@correo.cl', 'rut': '17.821.966-9', 'password': CLAVE})
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.json()['data']['usuario']['rut'], '17821966-9')
         self.assertEqual(User.objects.get(email='rita@correo.cl').perfil.rut, '17821966-9')
@@ -129,9 +129,9 @@ class AutenticacionTests(BaseTest):
     def test_registro_rechaza_rut_invalido_o_ausente(self):
         for rut in ('12.345.678-4', 'abc', ''):
             r = self.client.post(f'{BASE}/auth/registro/', {
-                'nombre': 'Rita', 'email': 'rita@correo.cl', 'rut': rut, 'password': CLAVE})
+                'nombre': 'Rita Rojas', 'email': 'rita@correo.cl', 'rut': rut, 'password': CLAVE})
             self.assertEqual(r.status_code, 400, rut)
-        r = self.client.post(f'{BASE}/auth/registro/', {'nombre': 'Rita', 'email': 'rita@correo.cl', 'password': CLAVE})
+        r = self.client.post(f'{BASE}/auth/registro/', {'nombre': 'Rita Rojas', 'email': 'rita@correo.cl', 'password': CLAVE})
         self.assertEqual(r.status_code, 400)
 
     def test_cuenta_antigua_registra_su_rut_una_sola_vez(self):
@@ -142,9 +142,38 @@ class AutenticacionTests(BaseTest):
         self.ana.perfil.refresh_from_db()
         self.assertEqual(self.ana.perfil.rut, '12345678-5')
 
+    def test_registro_valida_nombre_y_apellido(self):
+        for nombre in ('Ana', 'A B', '12345 6789', 'Ana123 Pérez', 'Ana!! Pérez', '   ', 'x'):
+            r = self.client.post(f'{BASE}/auth/registro/', {
+                'nombre': nombre, 'email': 'nom@correo.cl', 'rut': '12.345.678-5', 'password': CLAVE})
+            self.assertEqual(r.status_code, 400, nombre)
+            self.assertIn('nombre', r.json()['error']['details'], nombre)
+        for nombre in ('Ana Pérez', "María O'Higgins", 'José-Luis Núñez Cárcamo'):
+            r = self.client.post(f'{BASE}/auth/registro/', {
+                'nombre': nombre, 'email': f'{abs(hash(nombre))}@correo.cl', 'rut': '', 'password': CLAVE})
+            self.assertEqual(r.status_code, 400, nombre)  # sin RUT sigue siendo inválido
+            self.assertNotIn('nombre', r.json()['error']['details'], nombre)
+
+    def test_registro_valida_el_correo(self):
+        for correo in ('sin-arroba', 'a@b', 'a@@b.cl', 'a b@correo.cl', '@correo.cl', 'a@correo..cl', ''):
+            r = self.client.post(f'{BASE}/auth/registro/', {
+                'nombre': 'Rita Rojas', 'email': correo, 'rut': '12.345.678-5', 'password': CLAVE})
+            self.assertEqual(r.status_code, 400, correo)
+            self.assertIn('email', r.json()['error']['details'], correo)
+
+    def test_registro_rechaza_rut_repetido(self):
+        PerfilUsuario.objects.filter(usuario=self.beto).update(rut='12345678-5')
+        r = self.client.post(f'{BASE}/auth/registro/', {
+            'nombre': 'Rita Rojas', 'email': 'rita@correo.cl', 'rut': '12.345.678-5', 'password': CLAVE})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('rut', r.json()['error']['details'])
+        self.login(self.ana)
+        r = self.client.post(f'{BASE}/auth/rut/', {'rut': '12.345.678-5'})
+        self.assertEqual(r.status_code, 400)
+
     def test_registro_no_permite_autoasignarse_rol_ni_admin(self):
         r = self.client.post(f'{BASE}/auth/registro/', {
-            'nombre': 'Mala', 'email': 'mala@correo.cl', 'rut': '12.345.678-5', 'password': CLAVE,
+            'nombre': 'Mala Mano', 'email': 'mala@correo.cl', 'rut': '12.345.678-5', 'password': CLAVE,
             'rol': 'medico', 'is_staff': True, 'is_superuser': True})
         self.assertEqual(r.status_code, 201)
         user = User.objects.get(email='mala@correo.cl')
@@ -160,7 +189,7 @@ class AutenticacionTests(BaseTest):
     def test_registro_valida_fortaleza_de_clave(self):
         for clave in ('12345678', 'password', 'corta'):
             r = self.client.post(f'{BASE}/auth/registro/',
-                                 {'nombre': 'Dani', 'email': 'dani@correo.cl', 'rut': '12.345.678-5', 'password': clave})
+                                 {'nombre': 'Dani Díaz', 'email': 'dani@correo.cl', 'rut': '12.345.678-5', 'password': clave})
             self.assertEqual(r.status_code, 400, clave)
 
     def test_registro_sanitiza_nombre(self):
@@ -256,7 +285,7 @@ class PermisosTests(BaseTest):
     def test_paciente_actualiza_control_y_dosis_pero_nada_mas(self):
         med = self.crear_med(self.ana)
         self.login(self.ana)
-        r = self.client.patch(f'{BASE}/medicamentos/{med.id}/', {'proximoControl': '2099-01-04'})
+        r = self.client.patch(f'{BASE}/medicamentos/{med.id}/', {'proximoControl': (timezone.localdate() + timedelta(days=30)).isoformat()})
         self.assertEqual(r.status_code, 200)
         r = self.client.patch(f'{BASE}/medicamentos/{med.id}/',
                               {'horarioSemanal': {d: '1+1/4' for d in ('lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo')}}, format='json')
@@ -382,6 +411,22 @@ class MedicamentoTests(BaseTest):
             self.assertEqual(r.status_code, 400, nombre)
             self.assertFalse(r.json()['ok'], nombre)
             self.assertEqual(r.json()['error']['code'], 'validation_error', nombre)
+
+    def test_dosis_absurdas_y_controles_lejanos(self):
+        for dosis in ('99', '11', '10+1/2'):
+            r = self.client.post(f'{BASE}/medicamentos/', medicamento_payload(
+                nombre=f'Med {dosis}', horarioSemanal={**SEMANA, 'lunes': dosis}))
+            self.assertEqual(r.status_code, 400, dosis)
+        r = self.client.post(f'{BASE}/medicamentos/', medicamento_payload(
+            nombre='Lejano', proximoControl=(timezone.localdate() + timedelta(days=900)).isoformat()))
+        self.assertEqual(r.status_code, 400)
+
+    def test_no_se_crea_dos_veces_el_mismo_medicamento(self):
+        self.assertEqual(self.client.post(f'{BASE}/medicamentos/', medicamento_payload()).status_code, 201)
+        r = self.client.post(f'{BASE}/medicamentos/', medicamento_payload(nombre='NEOSINTROM'))
+        self.assertEqual(r.status_code, 400)
+        self.login(self.beto)  # otro paciente sí puede tener el mismo
+        self.assertEqual(self.client.post(f'{BASE}/medicamentos/', medicamento_payload()).status_code, 201)
 
     def test_dosis_validas_se_normalizan(self):
         r = self.client.post(f'{BASE}/medicamentos/', medicamento_payload(
@@ -618,3 +663,52 @@ class CorsYDespliegueTests(APITestCase):
         r = self.client.get('/')
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.json()['ok'])
+
+
+class BibliotecaRecetasTests(BaseTest):
+    URL = f'{BASE}/recetas/'
+
+    def guardar(self, imagen, datos=None):
+        cuerpo = {'imagen': SimpleUploadedFile('r.png', imagen, 'image/png')}
+        if datos is not None:
+            import json
+            cuerpo['datos'] = json.dumps(datos)
+        return self.client.post(self.URL, cuerpo, format='multipart')
+
+    def test_la_misma_foto_no_se_guarda_dos_veces(self):
+        from .models import Receta
+        self.login(self.ana)
+        self.assertEqual(self.guardar(imagen_png()).status_code, 201)
+        r = self.guardar(imagen_png())
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Receta.objects.filter(usuario=self.ana).count(), 1)
+        self.assertEqual(self.guardar(imagen_png((30, 30))).status_code, 201)  # otra foto sí
+        self.assertNotIn('huella', r.json()['data']['datos'])
+
+    def test_los_datos_de_la_receta_se_limpian(self):
+        self.login(self.ana)
+        r = self.guardar(imagen_png(), {'medico': '<b>Dr</b>', 'ultimoControl': '31/02/2026',
+                                        'proximoControl': '2027-01-04', 'inr': 'abc', 'medicamentos': ['<i>x</i>']})
+        datos = r.json()['data']['datos']
+        self.assertEqual(datos['medico'], 'bDr/b')
+        self.assertEqual(datos['ultimoControl'], '')
+        self.assertEqual(datos['proximoControl'], '2027-01-04')
+        self.assertIsNone(datos['inr'])
+        self.assertEqual(datos['medicamentos'], ['ix/i'])
+
+    def test_formato_no_imagen_se_rechaza(self):
+        self.login(self.ana)
+        r = self.client.post(self.URL, {'imagen': SimpleUploadedFile('r.png', b'no soy imagen', 'image/png')},
+                             format='multipart')
+        self.assertEqual(r.status_code, 400)
+
+    def test_la_ficha_del_cuidador_valida_fechas(self):
+        self.login(self.ana)
+        r = self.client.put(f'{BASE}/cuidador/ficha/', {'medico': 'Dr <x>', 'ultimoControl': 'ayer',
+                                                       'proximoControl': '2027-01-04', 'diagnosticos': ['ACV']},
+                            format='json')
+        self.assertEqual(r.status_code, 200)
+        ficha = self.client.get(f'{BASE}/cuidador/ficha/').json()['data']
+        self.assertEqual(ficha['ultimoControl'], '')
+        self.assertEqual(ficha['proximoControl'], '2027-01-04')
+        self.assertNotIn('<', ficha['medico'])

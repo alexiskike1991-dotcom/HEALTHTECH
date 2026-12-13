@@ -1,6 +1,8 @@
 """Biblioteca de recetas: guarda la foto de cada hoja (y lo que leyó la IA) como respaldo del paciente."""
+import hashlib
 import io
 import json
+import re
 
 from django.http import HttpResponse
 from PIL import Image, UnidentifiedImageError
@@ -21,8 +23,25 @@ MAX_RECETAS = 60
 TIPOS_PERMITIDOS = {'JPEG', 'PNG', 'WEBP'}
 
 
+FECHA_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+
+
 def _t(v, largo=120):
-    return str(v).strip()[:largo] if v is not None else ''
+    texto = str(v).strip()[:largo] if v is not None else ''
+    return re.sub(r'[<>\x00-\x1f]', '', texto)
+
+
+def _fecha(v):
+    """Solo se guarda una fecha real en formato AAAA-MM-DD; si no, queda vacía."""
+    texto = _t(v, 10)
+    if not FECHA_RE.match(texto):
+        return ''
+    try:
+        from datetime import date
+        date.fromisoformat(texto)
+    except ValueError:
+        return ''
+    return texto
 
 
 def _n(v):
@@ -39,8 +58,8 @@ def limpiar_datos(crudo):
     meds = [_t(m, 120) for m in meds[:20]] if isinstance(meds, list) else []
     return {
         'medico': _t(d.get('medico')),
-        'ultimoControl': _t(d.get('ultimoControl'), 10),
-        'proximoControl': _t(d.get('proximoControl'), 10),
+        'ultimoControl': _fecha(d.get('ultimoControl')),
+        'proximoControl': _fecha(d.get('proximoControl')),
         'inr': _n(d.get('inr')), 'min': _n(d.get('min')), 'max': _n(d.get('max')),
         'medicamentos': [m for m in meds if m],
     }
@@ -55,7 +74,8 @@ def reducir(jpeg, lado, calidad):
 
 
 def _ficha(r):
-    return {'id': r.id, 'creada': r.creada.isoformat(), 'datos': r.datos or {}}
+    return {'id': r.id, 'creada': r.creada.isoformat(),
+            'datos': {k: v for k, v in (r.datos or {}).items() if k != 'huella'}}
 
 
 class RecetasView(APIView):
@@ -82,14 +102,21 @@ class RecetasView(APIView):
             if Image.open(archivo).format not in TIPOS_PERMITIDOS:
                 raise ValidationError({'imagen': ['Formato no permitido. Usa JPEG, PNG o WEBP.']})
             archivo.seek(0)
-            jpeg = reducir(normalizar_imagen(archivo), 1600, 80)
+            original = normalizar_imagen(archivo)
+            huella = hashlib.sha256(original).hexdigest()
+            jpeg = reducir(original, 1600, 80)
         except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
             raise ValidationError({'imagen': ['Archivo de imagen inválido o corrupto.']})
+        repetida = Receta.objects.filter(usuario=request.user, datos__huella=huella).first()
+        if repetida:  # la misma foto no se guarda dos veces (se devuelve la que ya estaba)
+            return Response(_ficha(repetida), status=status.HTTP_200_OK)
         try:
             crudo = json.loads(request.data.get('datos') or '{}')
         except ValueError:
             crudo = {}
-        receta = Receta.objects.create(usuario=request.user, imagen=jpeg, datos=limpiar_datos(crudo))
+        datos = limpiar_datos(crudo)
+        datos['huella'] = huella
+        receta = Receta.objects.create(usuario=request.user, imagen=jpeg, datos=datos)
         return Response(_ficha(receta), status=status.HTTP_201_CREATED)
 
 
