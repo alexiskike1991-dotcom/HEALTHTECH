@@ -872,6 +872,8 @@ formLogin?.addEventListener('submit', async e => {
   e.preventDefault();
   const mensaje = $('mensajeAuth');
   if (mensaje) mensaje.textContent = '';
+  const falloLogin = errorCorreo($('loginEmail').value) || (!$('loginPassword').value ? 'Escribe tu contraseña.' : '');
+  if (falloLogin) { if (mensaje) mensaje.textContent = falloLogin; return; }
   try {
     const datos = await fetchAPI('/auth/login/', {
       method: 'POST',
@@ -931,18 +933,46 @@ async function pedirRutSiFalta() {
     });
   } catch (e) { /* sin internet: se pedirá en la próxima entrada */ }
 }
+// ---- Validaciones del formulario (el servidor las repite: nunca se confía solo en el navegador) ----
+function errorNombre(n) {
+  const t = String(n || '').trim().replace(/\s+/g, ' ');
+  if (!t) return 'Escribe tu nombre y apellido.';
+  if (/[^\p{L} '.\-]/u.test(t)) return 'El nombre solo puede tener letras (sin números ni símbolos).';
+  const palabras = t.split(' ').filter(p => (p.match(/\p{L}/gu) || []).length >= 2);
+  if (palabras.length < 2) return 'Escribe tu nombre y apellido (por ejemplo: Ana Pérez).';
+  if (t.length > 100) return 'El nombre es demasiado largo.';
+  return '';
+}
+function errorCorreo(c) {
+  const t = String(c || '').trim();
+  if (!t) return 'Escribe tu correo.';
+  if (t.length > 150 || !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(t)) return 'Escribe un correo completo, por ejemplo nombre@dominio.cl.';
+  return '';
+}
+function errorClave(clave, repetida, nombre, correo) {
+  if (clave.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
+  if (/^\d+$/.test(clave)) return 'La contraseña no puede ser solo números.';
+  if (clave !== repetida) return 'Las contraseñas no coinciden.';
+  const bajo = clave.toLowerCase();
+  if ([correo.split('@')[0], ...nombre.split(' ')].some(p => p.length >= 4 && bajo.includes(p.toLowerCase()))) return 'La contraseña no puede parecerse a tu nombre o correo.';
+  return '';
+}
 formRegistro?.addEventListener('submit', async e => {
   e.preventDefault();
   const mensaje = $('mensajeRegistro');
   if (mensaje) mensaje.textContent = '';
+  const nombreReg = $('regNombre').value.trim().replace(/\s+/g, ' '), correoReg = $('regEmail').value.trim();
   const rutRegistro = normalizarRutCliente($('regRut')?.value);
-  if (!rutRegistro) { if (mensaje) mensaje.textContent = 'El RUT no es válido. Revisa el número y el dígito verificador (ej. 12.345.678-5).'; return; }
+  const fallo = errorNombre(nombreReg) || errorCorreo(correoReg)
+    || (!rutRegistro ? 'El RUT no es válido. Revisa el número y el dígito verificador (ej. 12.345.678-5).' : '')
+    || errorClave($('regPassword').value, $('regConfirmPassword').value, nombreReg, correoReg);
+  if (fallo) { if (mensaje) mensaje.textContent = fallo; return; }
   try {
     await fetchAPI('/auth/registro/', {
       method: 'POST',
       body: JSON.stringify({
-        nombre: $('regNombre').value.trim(),
-        email: $('regEmail').value.trim(),
+        nombre: nombreReg,
+        email: correoReg,
         rut: rutRegistro,
         password: $('regPassword').value
       })
