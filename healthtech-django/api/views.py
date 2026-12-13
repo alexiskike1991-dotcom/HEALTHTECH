@@ -19,10 +19,12 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from .exceptions import ErrorServicioExterno, ServicioNoDisponible
+from .exceptions import (ErrorServicioExterno, RecetaAjena, RutIlegible, RutRequerido,
+                         ServicioNoDisponible)
 from .ia import IAConfigError, IAResponseError, analizar_hoja_con_gemini, normalizar_imagen
-from .models import Medicamento, RegistroINR, RegistroToma
+from .models import Medicamento, PerfilUsuario, RegistroINR, RegistroToma
 from .permissions import IsMedico, IsOwnerOrMedicoReadOnly, es_admin, es_medico
+from .rut import normalizar_rut
 from .serializers import (LoginSerializer, MedicamentoSerializer, RegistroINRSerializer,
                           RegistroTomaSerializer, RegistroUsuarioSerializer, UsuarioSerializer)
 
@@ -231,4 +233,37 @@ class AnalizarRecetaView(APIView):
             raise ServicioNoDisponible(str(exc))
         except IAResponseError as exc:
             raise ErrorServicioExterno(str(exc))
+        self.verificar_titular(request.user, datos)
+        datos.pop('rut_paciente', None)
+        datos.pop('nombre_paciente', None)
         return Response(datos, status=status.HTTP_200_OK)
+
+    @staticmethod
+    def verificar_titular(user, datos):
+        """Un paciente solo puede cargar recetas con SU RUT (el personal de salud no tiene esta restricción)."""
+        if es_medico(user) or es_admin(user):
+            return
+        perfil = getattr(user, 'perfil', None)
+        rut_cuenta = perfil.rut if perfil else ''
+        if not rut_cuenta:
+            raise RutRequerido()
+        rut_receta = normalizar_rut(datos.get('rut_paciente'))
+        if not rut_receta:
+            raise RutIlegible()
+        if rut_receta != rut_cuenta:
+            raise RecetaAjena()
+
+
+class RutView(APIView):
+    """Cuentas antiguas (sin RUT): el paciente registra su RUT una sola vez. Cambiarlo lo hace el super usuario."""
+
+    def post(self, request):
+        rut = normalizar_rut(request.data.get('rut'))
+        if not rut:
+            raise ValidationError({'rut': ['El RUT no es válido. Escríbelo con su dígito verificador, por ejemplo 12.345.678-5.']})
+        perfil, _ = PerfilUsuario.objects.get_or_create(usuario=request.user)
+        if perfil.rut:
+            raise PermissionDenied('Tu RUT ya está registrado. Para cambiarlo, pide ayuda al super usuario.')
+        perfil.rut = rut
+        perfil.save(update_fields=['rut'])
+        return Response({'rut': rut})

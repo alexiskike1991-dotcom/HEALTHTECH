@@ -78,3 +78,25 @@ class ErrorServicioExterno(APIException):
     status_code = 502
     default_detail = 'El servicio externo no respondió correctamente.'
     default_code = 'bad_gateway'
+
+
+class RutRequerido(APIException):
+    status_code = 400
+    default_detail = 'Primero registra tu RUT en tu cuenta para poder escanear recetas.'
+    default_code = 'rut_requerido'
+    usar_detalle = True
+
+
+class RutIlegible(APIException):
+    status_code = 400
+    default_detail = ('No se pudo leer el RUT de la receta. Toma la foto de nuevo, con buena luz '
+                      'y de modo que se vea completo el encabezado de la hoja.')
+    default_code = 'rut_ilegible'
+    usar_detalle = True
+
+
+class RecetaAjena(APIException):
+    status_code = 403
+    default_detail = 'Esta receta no corresponde a tu cuenta: el RUT de la receta no coincide con el de tu cuenta.'
+    default_code = 'receta_ajena'
+    usar_detalle = True

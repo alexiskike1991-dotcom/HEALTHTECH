@@ -111,7 +111,7 @@ class FormatoJSONTests(BaseTest):
 class AutenticacionTests(BaseTest):
     def test_registro_ok_devuelve_jwt(self):
         r = self.client.post(f'{BASE}/auth/registro/',
-                             {'nombre': 'Carla', 'email': 'Carla@Correo.cl', 'password': CLAVE})
+                             {'nombre': 'Carla', 'email': 'Carla@Correo.cl', 'rut': '12.345.678-5', 'password': CLAVE})
         self.assertEqual(r.status_code, 201)
         datos = r.json()['data']
         self.assertTrue(datos['access'] and datos['refresh'])
@@ -119,9 +119,32 @@ class AutenticacionTests(BaseTest):
         self.assertEqual(datos['usuario']['rol'], 'paciente')
         self.assertTrue(PerfilUsuario.objects.filter(usuario__email='carla@correo.cl').exists())
 
+    def test_registro_guarda_el_rut_normalizado(self):
+        r = self.client.post(f'{BASE}/auth/registro/', {
+            'nombre': 'Rita', 'email': 'rita@correo.cl', 'rut': '17.821.966-9', 'password': CLAVE})
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.json()['data']['usuario']['rut'], '17821966-9')
+        self.assertEqual(User.objects.get(email='rita@correo.cl').perfil.rut, '17821966-9')
+
+    def test_registro_rechaza_rut_invalido_o_ausente(self):
+        for rut in ('12.345.678-4', 'abc', ''):
+            r = self.client.post(f'{BASE}/auth/registro/', {
+                'nombre': 'Rita', 'email': 'rita@correo.cl', 'rut': rut, 'password': CLAVE})
+            self.assertEqual(r.status_code, 400, rut)
+        r = self.client.post(f'{BASE}/auth/registro/', {'nombre': 'Rita', 'email': 'rita@correo.cl', 'password': CLAVE})
+        self.assertEqual(r.status_code, 400)
+
+    def test_cuenta_antigua_registra_su_rut_una_sola_vez(self):
+        self.login(self.ana)
+        self.assertEqual(self.client.post(f'{BASE}/auth/rut/', {'rut': '12.345.678-4'}).status_code, 400)
+        self.assertEqual(self.client.post(f'{BASE}/auth/rut/', {'rut': '12.345.678-5'}).status_code, 200)
+        self.assertEqual(self.client.post(f'{BASE}/auth/rut/', {'rut': '11.111.111-1'}).status_code, 403)
+        self.ana.perfil.refresh_from_db()
+        self.assertEqual(self.ana.perfil.rut, '12345678-5')
+
     def test_registro_no_permite_autoasignarse_rol_ni_admin(self):
         r = self.client.post(f'{BASE}/auth/registro/', {
-            'nombre': 'Mala', 'email': 'mala@correo.cl', 'password': CLAVE,
+            'nombre': 'Mala', 'email': 'mala@correo.cl', 'rut': '12.345.678-5', 'password': CLAVE,
             'rol': 'medico', 'is_staff': True, 'is_superuser': True})
         self.assertEqual(r.status_code, 201)
         user = User.objects.get(email='mala@correo.cl')
@@ -130,19 +153,19 @@ class AutenticacionTests(BaseTest):
 
     def test_registro_email_duplicado_400(self):
         r = self.client.post(f'{BASE}/auth/registro/',
-                             {'nombre': 'Otra Ana', 'email': 'ANA@correo.cl', 'password': CLAVE})
+                             {'nombre': 'Otra Ana', 'email': 'ANA@correo.cl', 'rut': '12.345.678-5', 'password': CLAVE})
         self.assertEqual(r.status_code, 400)
         self.assertIn('email', r.json()['error']['details'])
 
     def test_registro_valida_fortaleza_de_clave(self):
         for clave in ('12345678', 'password', 'corta'):
             r = self.client.post(f'{BASE}/auth/registro/',
-                                 {'nombre': 'Dani', 'email': 'dani@correo.cl', 'password': clave})
+                                 {'nombre': 'Dani', 'email': 'dani@correo.cl', 'rut': '12.345.678-5', 'password': clave})
             self.assertEqual(r.status_code, 400, clave)
 
     def test_registro_sanitiza_nombre(self):
         r = self.client.post(f'{BASE}/auth/registro/', {
-            'nombre': '<script>alert(1)</script>', 'email': 'xss@correo.cl', 'password': CLAVE})
+            'nombre': '<script>alert(1)</script>', 'email': 'xss@correo.cl', 'rut': '12.345.678-5', 'password': CLAVE})
         self.assertEqual(r.status_code, 400)
         self.assertIn('nombre', r.json()['error']['details'])
 
@@ -503,6 +526,7 @@ class AnalizarRecetaTests(BaseTest):
 
     def setUp(self):
         super().setUp()
+        PerfilUsuario.objects.filter(usuario=self.ana).update(rut='11111111-1')
         self.login(self.ana)
 
     def subir(self, contenido, nombre='receta.png', tipo='image/png'):
@@ -529,11 +553,33 @@ class AnalizarRecetaTests(BaseTest):
 
     def test_ia_ok_200(self):
         esperado = {'inr_actual': '2.5', 'rango_terapeutico': '2.0 - 3.0', 'medicamentos': []}
-        with patch('api.views.analizar_hoja_con_gemini', return_value=esperado) as falso:
+        con_rut = {**esperado, 'rut_paciente': '11.111.111-1', 'nombre_paciente': 'Ana'}
+        with patch('api.views.analizar_hoja_con_gemini', return_value=con_rut) as falso:
             r = self.subir(imagen_png())
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()['data'], esperado)
         self.assertTrue(falso.call_args[0][0].startswith(b'\xff\xd8'))  # se reenvía como JPEG limpio
+
+    def test_receta_de_otra_persona_se_rechaza(self):
+        ajena = {'medicamentos': [], 'rut_paciente': '17.821.966-9'}
+        with patch('api.views.analizar_hoja_con_gemini', return_value=ajena):
+            r = self.subir(imagen_png())
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json()['error']['code'], 'receta_ajena')
+
+    def test_receta_sin_rut_legible_se_rechaza(self):
+        for rut in (None, '12.345.678-4'):
+            with patch('api.views.analizar_hoja_con_gemini', return_value={'medicamentos': [], 'rut_paciente': rut}):
+                r = self.subir(imagen_png())
+            self.assertEqual(r.status_code, 400)
+            self.assertEqual(r.json()['error']['code'], 'rut_ilegible')
+
+    def test_cuenta_sin_rut_debe_registrarlo_primero(self):
+        PerfilUsuario.objects.filter(usuario=self.ana).update(rut='')
+        with patch('api.views.analizar_hoja_con_gemini', return_value={'medicamentos': [], 'rut_paciente': '11111111-1'}):
+            r = self.subir(imagen_png())
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()['error']['code'], 'rut_requerido')
 
     def test_ia_falla_502(self):
         with patch('api.views.analizar_hoja_con_gemini', side_effect=IAResponseError('formato inválido')):
@@ -546,7 +592,7 @@ class AnalizarRecetaTests(BaseTest):
             self.assertEqual(self.subir(imagen_png()).status_code, 503)
 
     def test_rate_limit_ia_429(self):
-        with patch('api.views.analizar_hoja_con_gemini', return_value={'medicamentos': []}):
+        with patch('api.views.analizar_hoja_con_gemini', return_value={'medicamentos': [], 'rut_paciente': '11111111-1'}):
             codigos = [self.subir(imagen_png()).status_code for _ in range(11)]
         self.assertEqual(codigos[:10], [200] * 10)
         self.assertEqual(codigos[10], 429)

@@ -5,10 +5,10 @@ from .models import EnlaceCuidador, Medicamento, PerfilUsuario, RegistroINR, Reg
 
 @admin.register(PerfilUsuario)
 class PerfilUsuarioAdmin(admin.ModelAdmin):
-    list_display = ('usuario', 'rol', 'creado')
+    list_display = ('usuario', 'rol', 'rut', 'creado')
     list_filter = ('rol',)
     list_editable = ('rol',)  # el super usuario cambia el rol (Paciente / Enfermero) desde la lista
-    search_fields = ('usuario__username', 'usuario__first_name')
+    search_fields = ('usuario__username', 'usuario__first_name', 'rut')
 
 
 @admin.register(Medicamento)

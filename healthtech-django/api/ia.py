@@ -14,6 +14,8 @@ DIAS = ('lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'
 ESQUEMA_RECETA = {
     'type': 'object',
     'properties': {
+        'rut_paciente': {'type': ['string', 'null']},
+        'nombre_paciente': {'type': ['string', 'null']},
         'inr_actual': {'type': ['string', 'null']},
         'rango_terapeutico': {'type': ['string', 'null']},
         'medico': {'type': ['string', 'null']},
@@ -47,12 +49,14 @@ ESQUEMA_RECETA = {
             },
         },
     },
-    'required': ['inr_actual', 'rango_terapeutico', 'medico', 'fecha_control',
+    'required': ['rut_paciente', 'nombre_paciente', 'inr_actual', 'rango_terapeutico', 'medico', 'fecha_control',
                  'fecha_ultimo_control', 'diagnosticos', 'historial_inr', 'medicamentos'],
 }
 
 INSTRUCCIONES_RECETA = '''
 Lee solamente lo que se distingue en esta hoja de dosificación TACO.
+Extrae el RUT del PACIENTE (rut_paciente): es el que aparece en el encabezado junto al nombre del paciente, con formato como 12.345.678-9 o 12345678-9. No uses el RUT del médico (suele estar al pie, junto a "Validado por") ni el código de barras; si no se distingue con claridad, null.
+Extrae el nombre completo del paciente (nombre_paciente) tal como está escrito en el encabezado; si no se distingue, null.
 Extrae literalmente el INR y el rango terapéutico; si no son legibles escribe null.
 Extrae el nombre completo del médico o profesional que valida, firma o atiende la hoja (campo medico); si no aparece, null.
 Extrae la fecha del PRÓXIMO control (fecha_control) y la fecha del ÚLTIMO control (fecha_ultimo_control),

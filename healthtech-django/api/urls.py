@@ -16,6 +16,7 @@ urlpatterns = [
     path('auth/refresh/', views.RefrescarTokenView.as_view(), name='auth-refresh'),
     path('auth/logout/', views.LogoutView.as_view(), name='auth-logout'),
     path('auth/perfil/', views.PerfilView.as_view(), name='auth-perfil'),
+    path('auth/rut/', views.RutView.as_view(), name='auth-rut'),
     path('cuidador/enlace/', cuidador.EnlaceCuidadorView.as_view(), name='cuidador-enlace'),
     path('cuidador/ficha/', cuidador.FichaCuidadorView.as_view(), name='cuidador-ficha'),
     path('cuidador/ver/<str:token>/', cuidador.VerCuidadorView.as_view(), name='cuidador-ver'),

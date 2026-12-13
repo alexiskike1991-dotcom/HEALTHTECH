@@ -11,8 +11,9 @@ from rest_framework import serializers
 
 from .exceptions import CredencialesIncorrectas
 from .ia import DIAS
-from .models import Medicamento, RegistroINR, RegistroToma
+from .models import Medicamento, PerfilUsuario, RegistroINR, RegistroToma
 from .permissions import es_admin, rol_de
+from .rut import normalizar_rut
 
 
 INR_MIN, INR_MAX = 0.5, 10.0
@@ -44,25 +45,37 @@ def validar_dosis(valor):
 class UsuarioSerializer(serializers.ModelSerializer):
     nombre = serializers.CharField(source='first_name', read_only=True)
     rol = serializers.SerializerMethodField()
+    rut = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ('id', 'nombre', 'email', 'rol')
+        fields = ('id', 'nombre', 'email', 'rol', 'rut')
         read_only_fields = fields
 
     def get_rol(self, obj):
         return rol_de(obj)
+
+    def get_rut(self, obj):
+        perfil = getattr(obj, 'perfil', None)
+        return perfil.rut if perfil else ''
 
 
 class RegistroUsuarioSerializer(serializers.Serializer):
     """El rol NO es un campo de entrada: todo registro público es 'paciente' (anti escalada de privilegios)."""
     nombre = serializers.CharField(min_length=2, max_length=100)
     email = serializers.EmailField(max_length=150)
+    rut = serializers.CharField(max_length=20)
     password = serializers.CharField(write_only=True, min_length=8, max_length=128,
                                      style={'input_type': 'password'})
 
     def validate_nombre(self, value):
         return limpiar_texto(value)
+
+    def validate_rut(self, value):
+        rut = normalizar_rut(value)
+        if not rut:
+            raise serializers.ValidationError('El RUT no es válido. Escríbelo con su dígito verificador, por ejemplo 12.345.678-5.')
+        return rut
 
     def validate_email(self, value):
         value = value.strip().lower()
@@ -80,10 +93,12 @@ class RegistroUsuarioSerializer(serializers.Serializer):
 
     def create(self, validated_data):
         try:
-            return User.objects.create_user(
+            user = User.objects.create_user(
                 username=validated_data['email'], email=validated_data['email'],
                 password=validated_data['password'], first_name=validated_data['nombre'],
             )
+            PerfilUsuario.objects.filter(usuario=user).update(rut=validated_data['rut'])
+            return User.objects.get(pk=user.pk)
         except IntegrityError:  
             raise serializers.ValidationError({'email': ['Este correo ya está registrado.']})
 

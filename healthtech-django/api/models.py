@@ -14,6 +14,8 @@ class PerfilUsuario(models.Model):
 
     usuario = models.OneToOneField(User, on_delete=models.CASCADE, related_name='perfil')
     rol = models.CharField(max_length=20, choices=Rol.choices, default=Rol.PACIENTE)
+    # RUT normalizado (ej. 17821966-9). Se usa solo para comprobar que la receta escaneada es del titular.
+    rut = models.CharField(max_length=12, blank=True, default='')
     creado = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
