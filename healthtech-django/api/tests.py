@@ -230,6 +230,27 @@ class PermisosTests(BaseTest):
         self.assertEqual(self.client.delete(f'{BASE}/medicamentos/{med.id}/').status_code, 403)
         self.assertEqual(self.client.post(f'{BASE}/medicamentos/{med.id}/confirmar/').status_code, 403)
 
+    def test_enfermero_solo_cambia_la_hora_de_toma(self):
+        med = self.crear_med(self.ana)
+        self.login(self.medico)
+        r = self.client.patch(f'{BASE}/medicamentos/{med.id}/', {'horaProgramada': '18:30'})
+        self.assertEqual(r.status_code, 200)
+        med.refresh_from_db()
+        self.assertEqual(med.horaProgramada.strftime('%H:%M'), '18:30')
+        self.assertEqual(self.client.patch(f'{BASE}/medicamentos/{med.id}/',
+                                           {'horaProgramada': '19:00', 'nombre': 'X'}).status_code, 403)
+        self.assertEqual(self.client.delete(f'{BASE}/medicamentos/{med.id}/').status_code, 403)
+
+    def test_enfermero_no_elimina_recetas_pero_el_super_usuario_si(self):
+        from .models import Receta
+        rec = Receta.objects.create(usuario=self.ana, imagen=b'x', datos={})
+        self.login(self.medico)
+        self.assertEqual(self.client.get(f'{BASE}/recetas/?usuario={self.ana.id}').status_code, 200)
+        self.assertEqual(len(self.client.get(f'{BASE}/recetas/?usuario={self.ana.id}').json()['data']), 1)
+        self.assertEqual(self.client.delete(f'{BASE}/recetas/{rec.id}/').status_code, 403)
+        self.login(self.admin)
+        self.assertEqual(self.client.delete(f'{BASE}/recetas/{rec.id}/').status_code, 204)
+
     def test_medico_puede_filtrar_por_paciente(self):
         self.crear_med(self.ana)
         self.crear_med(self.beto, nombre='Otro')

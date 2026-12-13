@@ -31,7 +31,7 @@ class IsMedico(BasePermission):
 class IsOwnerOrMedicoReadOnly(BasePermission):
     """
     - Paciente (dueño): ve, crea y confirma tomas; no edita ni borra (lo hace el super usuario).
-    - Enfermero (rol interno 'medico'): lee todo y puede eliminar duplicados; no edita.
+    - Enfermero (rol interno 'medico'): lee todo y solo puede cambiar la HORA de toma; no borra ni edita nada más.
     - Administrador: acceso completo.
     - Cualquier otro caso: 403.
     """
@@ -55,5 +55,15 @@ class IsOwnerOrMedicoReadOnly(BasePermission):
                 if campos == {'proximoControl'}:
                     return True
             return request.method not in ('PUT', 'PATCH', 'DELETE')
-        # Enfermero: ve todo y puede ELIMINAR registros repetidos/anteriores; no puede editar (PUT/PATCH).
-        return es_medico(user) and (request.method in SAFE_METHODS or request.method == 'DELETE')
+        # Enfermero: ve todo y solo puede cambiar la hora de toma. Eliminar lo hace el super usuario.
+        if not es_medico(user):
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        if request.method == 'PATCH' and view.__class__.__name__ == 'MedicamentoViewSet':
+            try:
+                campos = set(request.data.keys())
+            except Exception:
+                campos = set()
+            return campos == {'horaProgramada'}
+        return False

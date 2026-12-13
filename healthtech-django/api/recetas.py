@@ -64,7 +64,11 @@ class RecetasView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def get(self, request):
-        return Response([_ficha(r) for r in Receta.objects.filter(usuario=request.user).defer('imagen')])
+        dueno = request.user.id
+        pedido = request.query_params.get('usuario')
+        if pedido and pedido.isdigit() and (es_medico(request.user) or es_admin(request.user)):
+            dueno = int(pedido)  # el personal puede ver las recetas cargadas de un paciente
+        return Response([_ficha(r) for r in Receta.objects.filter(usuario_id=dueno).defer('imagen')])
 
     def post(self, request):
         archivo = request.FILES.get('imagen')
@@ -111,11 +115,11 @@ class RecetaImagenView(APIView):
 
 
 class RecetaDetalleView(APIView):
-    """DELETE: solo el personal (enfermero/a o super usuario) puede borrar una receta repetida."""
+    """DELETE: solo el super usuario puede borrar una receta (el enfermero solo las ve)."""
     permission_classes = [IsAuthenticated]
 
     def delete(self, request, pk):
-        if not (es_medico(request.user) or es_admin(request.user)):
-            raise PermissionDenied('Solo el personal puede eliminar recetas.')
+        if not es_admin(request.user):
+            raise PermissionDenied('Solo el super usuario puede eliminar recetas.')
         _obtener(request, pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
