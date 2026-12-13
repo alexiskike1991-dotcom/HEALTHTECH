@@ -47,12 +47,13 @@ class IsOwnerOrMedicoReadOnly(BasePermission):
         if obj.propietario.pk == user.pk:
             # Paciente: puede ver y confirmar tomas, pero NO modificar ni borrar lo guardado.
             if request.method == 'PATCH' and view.__class__.__name__ == 'MedicamentoViewSet':
-                # Excepcion: el paciente puede fijar SOLO la fecha de su proximo control.
+                # Excepcion: al escanear una receta nueva, el paciente solo puede actualizar
+                # la fecha de su proximo control y las dosis de la semana (nada mas).
                 try:
                     campos = set(request.data.keys())
                 except Exception:
                     campos = set()
-                if campos == {'proximoControl'}:
+                if campos and campos <= {'proximoControl', 'horarioSemanal'}:
                     return True
             return request.method not in ('PUT', 'PATCH', 'DELETE')
         # Enfermero: ve todo y solo puede cambiar la hora de toma. Eliminar lo hace el super usuario.

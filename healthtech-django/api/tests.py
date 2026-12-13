@@ -230,6 +230,18 @@ class PermisosTests(BaseTest):
         self.assertEqual(self.client.delete(f'{BASE}/medicamentos/{med.id}/').status_code, 403)
         self.assertEqual(self.client.post(f'{BASE}/medicamentos/{med.id}/confirmar/').status_code, 403)
 
+    def test_paciente_actualiza_control_y_dosis_pero_nada_mas(self):
+        med = self.crear_med(self.ana)
+        self.login(self.ana)
+        r = self.client.patch(f'{BASE}/medicamentos/{med.id}/', {'proximoControl': '2099-01-04'})
+        self.assertEqual(r.status_code, 200)
+        r = self.client.patch(f'{BASE}/medicamentos/{med.id}/',
+                              {'horarioSemanal': {d: '1+1/4' for d in ('lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo')}}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.client.patch(f'{BASE}/medicamentos/{med.id}/', {'nombre': 'Hack'}).status_code, 403)
+        self.assertEqual(self.client.patch(f'{BASE}/medicamentos/{med.id}/',
+                                           {'proximoControl': '2099-01-04', 'horaProgramada': '03:00'}).status_code, 403)
+
     def test_enfermero_solo_cambia_la_hora_de_toma(self):
         med = self.crear_med(self.ana)
         self.login(self.medico)
