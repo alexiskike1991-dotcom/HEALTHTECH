@@ -352,6 +352,7 @@ async function mostrarPanel() {
   cargarHistorial();
   cargarMedicamentos();
   restaurarFichaDelServidor();
+  pedirRutSiFalta();
   cargarClimaCiudad();
   pedirPermisoNotificaciones();
   iniciarRevisionDeAlertas();
@@ -886,16 +887,56 @@ formLogin?.addEventListener('submit', async e => {
     if (mensaje) mensaje.textContent = error.message || 'No se puede conectar con el servidor. Revisa que esté encendido.';
   }
 });
+// ---- RUT chileno: dar formato y validar el dígito verificador ----
+function normalizarRutCliente(t) {
+  const l = String(t || '').replace(/[^0-9kK]/g, '').toUpperCase();
+  if (l.length < 8 || l.length > 9) return null;
+  const cuerpo = l.slice(0, -1), dv = l.slice(-1);
+  if (!/^\d+$/.test(cuerpo)) return null;
+  let suma = 0, f = 2;
+  for (let i = cuerpo.length - 1; i >= 0; i--) { suma += Number(cuerpo[i]) * f; f = f === 7 ? 2 : f + 1; }
+  const r = 11 - (suma % 11), esperado = r === 11 ? '0' : r === 10 ? 'K' : String(r);
+  return esperado === dv ? `${Number(cuerpo)}-${dv}` : null;
+}
+function formatearRutMientrasEscribe(input) {
+  const l = input.value.replace(/[^0-9kK]/g, '').toUpperCase().slice(0, 9);
+  if (l.length <= 1) { input.value = l; return; }
+  const cuerpo = l.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  input.value = `${cuerpo}-${l.slice(-1)}`;
+}
+$('regRut')?.addEventListener('input', e => formatearRutMientrasEscribe(e.target));
+// Cuentas creadas antes de pedir el RUT: se pide una sola vez al entrar.
+async function pedirRutSiFalta() {
+  try {
+    if ((localStorage.getItem('taco_rol') || 'paciente') !== 'paciente') return;
+    const p = await fetchAPI('/auth/perfil/');
+    if (!p.data || p.data.rut || document.getElementById('dialogoRut')) return;
+    const d = document.createElement('div'); d.id = 'dialogoRut'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
+    d.innerHTML = '<div class="caja"><h2>Registra tu RUT</h2><p>Lo necesitamos una sola vez, para comprobar que las recetas que escaneas son tuyas.</p><input id="dialogoRutInput" type="text" placeholder="12.345.678-5" maxlength="12" autocomplete="off" aria-label="RUT"><p id="dialogoRutMsg" role="alert"></p><div class="acciones"><button type="button" id="dialogoRutGuardar" class="btn-primary">Guardar RUT</button></div></div>';
+    document.body.append(d);
+    const inp = d.querySelector('#dialogoRutInput'), msg = d.querySelector('#dialogoRutMsg');
+    inp.addEventListener('input', () => formatearRutMientrasEscribe(inp)); inp.focus();
+    d.querySelector('#dialogoRutGuardar').addEventListener('click', async () => {
+      const rut = normalizarRutCliente(inp.value);
+      if (!rut) { msg.textContent = 'El RUT no es válido. Revisa el número y el dígito verificador.'; return; }
+      try { await fetchAPI('/auth/rut/', { method: 'POST', body: JSON.stringify({ rut }) }); d.remove(); }
+      catch (e) { msg.textContent = e.message || 'No se pudo guardar el RUT. Inténtalo de nuevo.'; }
+    });
+  } catch (e) { /* sin internet: se pedirá en la próxima entrada */ }
+}
 formRegistro?.addEventListener('submit', async e => {
   e.preventDefault();
   const mensaje = $('mensajeRegistro');
   if (mensaje) mensaje.textContent = '';
+  const rutRegistro = normalizarRutCliente($('regRut')?.value);
+  if (!rutRegistro) { if (mensaje) mensaje.textContent = 'El RUT no es válido. Revisa el número y el dígito verificador (ej. 12.345.678-5).'; return; }
   try {
     await fetchAPI('/auth/registro/', {
       method: 'POST',
       body: JSON.stringify({
         nombre: $('regNombre').value.trim(),
         email: $('regEmail').value.trim(),
+        rut: rutRegistro,
         password: $('regPassword').value
       })
     });
