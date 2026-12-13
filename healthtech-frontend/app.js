@@ -1437,12 +1437,15 @@ function pintarStaff() {
     });
     const lects = p.lecturas || [];
     if (lects.length) {
-      const bloque = elem('div', 'staff-lecturas'); bloque.append(elem('h4', '', 'Lecturas de INR (recetas anteriores)'));
+      const bloque = elem('div', 'staff-lecturas');
+      const rangos = new Set(lects.map(l => `${l.min} a ${l.max}`));
+      const rangoUnico = rangos.size === 1 ? [...rangos][0] : '';
+      bloque.append(elem('h4', '', rangoUnico ? `Lecturas de INR · rango ${rangoUnico}` : 'Lecturas de INR (recetas anteriores)'));
       const vistos = new Set();
       lects.forEach(l => {
         const clave = `${String(l.fecha).slice(0, 10)}|${l.valor}`; const dup = vistos.has(clave); vistos.add(clave);
         const f = elem('div', dup ? 'staff-lectura es-dup' : 'staff-lectura');
-        const info = elem('span', '', `${fechaHoraCorta(l.fecha).split(',')[0]} · INR ${l.valor} (rango ${l.min} a ${l.max})`);
+        const info = elem('span', '', `${fechaHoraCorta(l.fecha).split(',')[0]} · INR ${l.valor}${rangoUnico ? '' : ` (rango ${l.min} a ${l.max})`}`);
         if (dup) info.append(elem('span', 'staff-dup', 'REPETIDA'));
         f.append(info);
         if (admin) { const b = elem('button', 'peligro', 'Eliminar'); b.type = 'button'; b.dataset.staffEliminarInr = l.id; b.dataset.nombre = `INR ${l.valor} del ${fechaHoraCorta(l.fecha).split(',')[0]}`; f.append(b); }
