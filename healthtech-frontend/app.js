@@ -1097,7 +1097,11 @@ $('formReceta')?.addEventListener('submit', async e => {
         const cambios = { ...med };
         if (!cambios.proximoControl) delete cambios.proximoControl;
         if (cambios.unidadPastilla === 'No indicada' && existente.unidadPastilla) delete cambios.unidadPastilla;
-
+        // Receta nueva sobre un medicamento ya guardado: se actualizan SOLO las dosis de la semana y el próximo control.
+        const parche = {};
+        if (cambios.proximoControl) parche.proximoControl = cambios.proximoControl;
+        if (cambios.horarioSemanal && Object.values(cambios.horarioSemanal).some(v => String(v || '').trim())) parche.horarioSemanal = cambios.horarioSemanal;
+        if (Object.keys(parche).length) await fetchAPI(`/medicamentos/${existente.id}/`, { method: 'PATCH', body: JSON.stringify(parche) });
       } else {
         await fetchAPI('/medicamentos/', { method: 'POST', body: JSON.stringify(med) });
       }
