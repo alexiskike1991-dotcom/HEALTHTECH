@@ -351,6 +351,7 @@ async function mostrarPanel() {
   reiniciarResumen();
   cargarHistorial();
   cargarMedicamentos();
+  restaurarFichaDelServidor();
   cargarClimaCiudad();
   pedirPermisoNotificaciones();
   iniciarRevisionDeAlertas();
@@ -1322,6 +1323,20 @@ $('btnDescargarQR')?.addEventListener('click', () => {
   if (w) { w.document.write(`<title>QR cuidador</title><body style="text-align:center;font-family:sans-serif"><h2>HealthTech TACO — QR del cuidador</h2><img src="${src}" style="width:320px"><p>Escanéalo con la cámara del celular.</p></body>`); w.document.close(); }
   const a = document.createElement('a'); a.href = src; a.download = 'qr_cuidador_healthtech.png'; document.body.append(a); a.click(); a.remove();
 });
+// La ficha (médico, último control, diagnósticos) se guarda también en el servidor.
+// Al volver a entrar (o en otro aparato) se recupera de ahí, para que no se pierda.
+async function restaurarFichaDelServidor() {
+  if (!accessToken) return;
+  try {
+    const r = await fetchAPI('/cuidador/ficha/');
+    const f = r.data || {};
+    const lleno = v => typeof v === 'string' ? v.trim() !== '' : Array.isArray(v) && v.length > 0;
+    if (lleno(f.medico) && !localStorage.getItem('taco_medico')) localStorage.setItem('taco_medico', f.medico);
+    if (lleno(f.ultimoControl) && !localStorage.getItem('taco_ultimo_control')) localStorage.setItem('taco_ultimo_control', f.ultimoControl);
+    if (lleno(f.diagnosticos) && !leerDiagnosticosGuardados().length) localStorage.setItem('taco_diagnosticos', JSON.stringify(f.diagnosticos));
+    pintarFicha();
+  } catch (e) { /* sin internet: se muestra lo que haya en este aparato */ }
+}
 async function sincronizarFichaCuidador(forzar) {
   if (!accessToken) return;
   const proximos = [...controlesPorDia().keys()].filter(f => f >= fechaLocalISO(new Date())).sort();
